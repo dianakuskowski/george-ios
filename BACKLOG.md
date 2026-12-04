@@ -2,6 +2,10 @@
 
 Spec: `docs/BRIEF.md` (the owner's brief) and `docs/DECISIONS.md` (decided since, assumptions, Apple findings, open items). Rules for Claude: `CLAUDE.md` (ask before any change to `Schema.swift`). Device checklist: `README.md` › "Tests that need a person and real devices".
 
+
+## 1.0 (1) on TestFlight, 2026-12-04
+- First build: 99 tests and the first-launch check passed; CloudKit schema in Production (her deploy). Not seen: anything with iCloud, a real device, the 15-second timing.
+
 ## In 1 (2026-12-04): first build, getting ready for TestFlight
 - **First compile and test run:** one fix (`SyncMonitor`'s pure helpers `nonisolated`); 71 tests pass (GeorgeTests 27, GeorgeCoreTests 44). Branch `first-build-fixes`, merged.
 - **App icon:** her image as-is (the mirrored scale display "looks fine", 12-04); dark and tinted versions added at her request.
