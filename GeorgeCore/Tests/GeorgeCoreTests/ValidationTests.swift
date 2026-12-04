@@ -23,6 +23,25 @@ final class ValidationTests: XCTestCase {
         XCTAssertFalse(message.lowercased().contains("unusual"))
     }
 
+    func testCombinedMessageIsShortWithOneLinePerValue() {
+        XCTAssertEqual(
+            ValidationWarning.combinedMessage([.outOfRange(field: .glucose, typed: "450")]),
+            ValidationWarning.outOfRange(field: .glucose, typed: "450").message
+        )
+        let several = ValidationWarning.combinedMessage([
+            .outOfRange(field: .pulse, typed: "20"),
+            .outOfRange(field: .glucose, typed: "450"),
+            .systolicNotAboveDiastolic(systolic: 70, diastolic: 80)
+        ])
+        XCTAssertEqual(several, """
+        Pulse is 20 bpm.
+        Glucose is 450 mg/dL.
+        Please check these were typed correctly.
+        The top number (70) is usually higher than the bottom number (80). They may be swapped.
+        """)
+        XCTAssertFalse(several.contains("\n\n"))
+    }
+
     func testHalfABloodPressureIsBlocked() {
         XCTAssertEqual(Validator.validate(RawReadings(systolic: "128")), .blocked(.incompleteBloodPressure))
         XCTAssertEqual(Validator.validate(RawReadings(diastolic: "76", pulse: "60")), .blocked(.incompleteBloodPressure))

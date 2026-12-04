@@ -28,7 +28,7 @@ final class EntryFormModel: ObservableObject {
         var message: String {
             switch self {
             case .unusualValues(let warnings):
-                return warnings.map(\.message).joined(separator: "\n\n")
+                return ValidationWarning.combinedMessage(warnings)
             case .alreadyHasEntryThatDay(let description):
                 return description
             }
@@ -152,7 +152,9 @@ final class EntryFormModel: ObservableObject {
         if !isEditing && !acceptedSameDay, let existing = store.entries(onSameDayAs: when, calendar: calendar).first {
             let day = calendar.isDateInToday(when) ? "today" : when.formatted(date: .abbreviated, time: .omitted)
             let time = existing.timestamp.formatted(date: .omitted, time: .shortened)
-            question = .alreadyHasEntryThatDay("There is already an entry for \(day), at \(time). Do you want to add another one?")
+            // The title and the "Add another" button already ask the question; the message stays short
+            // so it fits in the alert at the largest text sizes.
+            question = .alreadyHasEntryThatDay("There is already an entry for \(day), at \(time).")
             return
         }
 

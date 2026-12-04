@@ -133,6 +133,30 @@ public enum ValidationWarning: Equatable, Sendable {
             return "The top number (\(systolic)) is usually higher than the bottom number (\(diastolic)). They may be swapped."
         }
     }
+
+    /// The whole "Did you mean this?" message, kept short so every warning stays visible in the
+    /// alert at the largest text sizes: one line per value, single line breaks, one closing request.
+    public static func combinedMessage(_ warnings: [ValidationWarning]) -> String {
+        var values: [String] = []
+        var others: [String] = []
+        for warning in warnings {
+            switch warning {
+            case .outOfRange(let field, let typed):
+                values.append("\(field.displayName) is \(typed) \(field.unit).")
+            case .systolicNotAboveDiastolic:
+                others.append(warning.message)
+            }
+        }
+        var lines: [String] = []
+        if values.count == 1 {
+            lines.append(values[0] + " Please check this was typed correctly.")
+        } else if values.count > 1 {
+            lines += values
+            lines.append("Please check these were typed correctly.")
+        }
+        lines += others
+        return lines.joined(separator: "\n")
+    }
 }
 
 public enum ValidationOutcome: Equatable, Sendable {
