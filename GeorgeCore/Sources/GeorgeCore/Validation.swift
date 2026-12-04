@@ -127,7 +127,8 @@ public enum ValidationWarning: Equatable, Sendable {
     public var message: String {
         switch self {
         case .outOfRange(let field, let typed):
-            return "\(field.displayName) is \(typed) \(field.unit). That is unusual."
+            // About the typing, not the health value: George gives no medical interpretation (BRIEF.md).
+            return "\(field.displayName) is \(typed) \(field.unit). Please check this was typed correctly."
         case .systolicNotAboveDiastolic(let systolic, let diastolic):
             return "The top number (\(systolic)) is usually higher than the bottom number (\(diastolic)). They may be swapped."
         }

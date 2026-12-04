@@ -17,6 +17,12 @@ final class ValidationTests: XCTestCase {
         )
     }
 
+    func testOutOfRangeWordingIsAboutTypingNotHealth() {
+        let message = ValidationWarning.outOfRange(field: .glucose, typed: "450").message
+        XCTAssertEqual(message, "Glucose is 450 mg/dL. Please check this was typed correctly.")
+        XCTAssertFalse(message.lowercased().contains("unusual"))
+    }
+
     func testHalfABloodPressureIsBlocked() {
         XCTAssertEqual(Validator.validate(RawReadings(systolic: "128")), .blocked(.incompleteBloodPressure))
         XCTAssertEqual(Validator.validate(RawReadings(diastolic: "76", pulse: "60")), .blocked(.incompleteBloodPressure))
