@@ -234,6 +234,46 @@ final class StoreTests: XCTestCase {
         tag.name = name
         try store.context.save()
     }
+
+    /// Puts an entry straight into the database, the way one arrives from iCloud.
+    @discardableResult
+    private func insertArrivedEntry(id: UUID, timestamp: Date, pulse: Int, patient: Bool = true) throws -> CDEntry {
+        let entry = NSEntityDescription.insertNewObject(forEntityName: Schema.EntityName.entry, into: store.context) as! CDEntry
+        entry.id = id
+        entry.timestamp = timestamp
+        entry.createdAt = timestamp
+        entry.modifiedAt = timestamp
+        let measurement = NSEntityDescription.insertNewObject(forEntityName: Schema.EntityName.measurement, into: store.context) as! CDMeasurement
+        measurement.id = UUID()
+        measurement.kind = MeasurementKind.pulse.rawValue
+        measurement.value = NSNumber(value: pulse)
+        measurement.createdAt = timestamp
+        measurement.entry = entry
+        if patient {
+            let request = NSFetchRequest<CDPatient>(entityName: Schema.EntityName.patient)
+            entry.patient = try store.context.fetch(request).first
+        }
+        try store.context.save()
+        return entry
+    }
+
+    // MARK: Pre-TestFlight fixes
+
+    func testImportSkipsAnEntryThatArrivedWhileThePreviewWasOpen() throws {
+        let a = EntryRecord(timestamp: noon, readings: Readings(pulse: 64))
+        let b = EntryRecord(timestamp: noon.addingTimeInterval(86_400), readings: Readings(pulse: 66))
+        let csv = BackupCSV.encode([a, b], calendar: .current)
+        let plan = ImportPlan.make(rows: try BackupCSV.decode(csv, calendar: .current), existing: store.allRecords())
+        XCTAssertEqual(plan.new.count, 2)
+
+        // Entry `a` comes down from iCloud before "Add 2 entries" is tapped.
+        try insertArrivedEntry(id: a.id, timestamp: a.timestamp, pulse: 64)
+
+        XCTAssertEqual(try store.importRecords(plan.new), 1)
+        let all = store.allRecords()
+        XCTAssertEqual(all.count, 2, "no second copy of the entry that arrived")
+        XCTAssertEqual(Set(all.map(\.id)), [a.id, b.id])
+    }
 }
 
 final class SyncStatusTests: XCTestCase {

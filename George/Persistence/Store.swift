@@ -199,8 +199,11 @@ final class Store: ObservableObject {
     }
 
     /// Adds entries from a CSV file. The caller has already removed duplicates with `ImportPlan`.
-    func importRecords(_ records: [EntryRecord], now: Date = Date()) throws {
-        guard !records.isEmpty else { return }
+    /// An entry whose id arrived in the meantime (for example from iCloud while the preview
+    /// was open) is skipped, never added twice. Returns how many entries were added.
+    @discardableResult
+    func importRecords(_ records: [EntryRecord], now: Date = Date()) throws -> Int {
+        guard !records.isEmpty else { return 0 }
         let patient = patientObject(createIfMissing: true)
         var tagsByName: [String: CDTag] = [:]
         for tag in fetchTags() {
@@ -208,9 +211,14 @@ final class Store: ObservableObject {
         }
         var nextOrder = (fetchTags().map(\.sortOrder).max() ?? -1) + 1
 
+        var added = 0
+        var seen = Set<UUID>()
         for record in records {
+            // Same entry ID means the same entry (DECISIONS.md): skip it rather than make a copy.
+            guard seen.insert(record.id).inserted, fetchEntry(record.id) == nil else { continue }
+            added += 1
             let entry: CDEntry = insert(Schema.EntityName.entry)
-            entry.id = fetchEntry(record.id) == nil ? record.id : UUID()
+            entry.id = record.id
             entry.timestamp = record.timestamp
             entry.note = record.note
             entry.createdAt = record.createdAt
@@ -245,6 +253,7 @@ final class Store: ObservableObject {
             }, to: entry, now: now)
         }
         try commit()
+        return added
     }
 
     /// Makes the entry's measurements match `readings`: one measurement object per reading present.

@@ -8,6 +8,7 @@ struct ImportScreen: View {
     @EnvironmentObject private var store: Store
     @State private var choosingFile = false
     @State private var plan: ImportPlan?
+    @State private var rows: [BackupCSV.ParsedRow] = []
     @State private var fileName = ""
     @State private var message: String?
     @State private var finishedCount: Int?
@@ -107,6 +108,7 @@ struct ImportScreen: View {
             let rows = try BackupCSV.decode(text, calendar: .current)
             // Compare against everything, including deleted entries, so nothing comes back from the dead.
             plan = ImportPlan.make(rows: rows, existing: store.allRecords())
+            self.rows = rows
             fileName = url.lastPathComponent
         } catch let problem as BackupCSV.FileProblem {
             message = problem.message
@@ -117,9 +119,11 @@ struct ImportScreen: View {
 
     private func runImport(_ plan: ImportPlan) {
         do {
-            try store.importRecords(plan.new)
-            finishedCount = plan.new.count
+            // Check again just before adding: entries may have arrived from iCloud while the preview was open.
+            let current = ImportPlan.make(rows: rows, existing: store.allRecords())
+            finishedCount = try store.importRecords(current.new)
             self.plan = nil
+            rows = []
         } catch {
             message = "The entries could not be added.\n\n\(error.localizedDescription)"
         }
