@@ -43,6 +43,11 @@ Confidence: **Doc** = Apple states it; **Inf** = inferred; **NV** = not verified
 9. **Unlisted distribution.** Doc. The app must be final and submitted to App Review; beta apps are declined. TestFlight builds expire after 90 days.
 10. **iCloud Drive folder persistence after app deletion.** NV; expected to persist because it lives in the user's iCloud Drive. Verify on device.
 
+## CloudKit schema (4 December 2026)
+
+- Created in Development by one Debug run on the owner's iPad with `-initCloudKitSchema` (her choice; no Debug build on her iPhone), app removed afterwards. Record types `CD_Patient`, `CD_Entry`, `CD_Measurement`, `CD_Tag`, `CDMR`.
+- **Deployed to Production by the owner, 4 December**, which fixes the encryption flags for good: Patient name and date of birth; Entry timestamp, note, created-by and last-edited-by names; Measurement value and secondary value; Tag name. `cktool export-schema` of Production matches Development exactly.
+
 ## Known risks
 
 - Signing out of iCloud removes the local copy until sign-in (framework behaviour). The CSV in iCloud Drive is the fallback.
