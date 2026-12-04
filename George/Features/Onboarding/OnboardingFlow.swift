@@ -16,6 +16,7 @@ struct OnboardingFlow: View {
     @State private var patientName = ""
     @State private var birthDate = Calendar.current.date(from: DateComponents(year: 1950, month: 1, day: 1)) ?? Date()
     @State private var birthDateChosen = false
+    @State private var confirmingBirthDate = false
     @State private var yourName = ""
     @State private var message: String?
 
@@ -45,6 +46,17 @@ struct OnboardingFlow: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(message ?? "")
+        }
+        // The picker starts on Jan 1, 1950. Tapping that same day changes nothing, so it cannot be
+        // "chosen" by tapping; ask instead of refusing, so a patient born that day can still be set up.
+        .alert("Is this the date of birth?", isPresented: $confirmingBirthDate) {
+            Button("Yes, that is right") {
+                birthDateChosen = true
+                saveDetails()
+            }
+            Button("Change it", role: .cancel) {}
+        } message: {
+            Text(birthDate.formatted(date: .long, time: .omitted))
         }
     }
 
@@ -145,7 +157,7 @@ struct OnboardingFlow: View {
                 return
             }
             guard birthDateChosen else {
-                message = "Please choose the patient's date of birth."
+                confirmingBirthDate = true
                 return
             }
         }
