@@ -32,15 +32,19 @@ private struct EntryEditForm: View {
     @State private var errorMessage: String?
 
     private let layout = EntryFormLayout.standard
+    /// The tags the entry had when this screen opened.
+    private let originalTagIDs: Set<UUID>
 
     init(record: EntryRecord, tagIDs: Set<UUID>) {
         self.record = record
+        originalTagIDs = tagIDs
         _model = StateObject(wrappedValue: EntryFormModel(editing: record, tagIDs: tagIDs))
     }
 
-    /// Visible tags, plus any hidden tag this entry already carries, so it can still be removed.
+    /// Visible tags, plus any hidden tag this entry had when opened, so it can be removed and,
+    /// if that was a slip, put back again.
     private var offeredTags: [TagInfo] {
-        store.tags.filter { !$0.isHidden || model.selectedTagIDs.contains($0.id) }
+        store.tags.filter { !$0.isHidden || originalTagIDs.contains($0.id) || model.selectedTagIDs.contains($0.id) }
     }
 
     var body: some View {
