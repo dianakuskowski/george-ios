@@ -104,8 +104,15 @@ struct SettingsScreen: View {
                     Label("Recently Deleted", systemImage: "trash")
                 }
                 NavigationLink {
-                    ScrollView { PrivacyText().padding(24).readableWidth() }
-                        .navigationTitle("Privacy")
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 24) {
+                            PrivacyText()
+                            Link("Read the full privacy policy", destination: PrivacyPolicy.url)
+                                .font(.body.weight(.semibold))
+                        }
+                        .padding(24).readableWidth()
+                    }
+                    .navigationTitle("Privacy")
                 } label: {
                     Label("Privacy", systemImage: "hand.raised")
                 }
@@ -172,6 +179,11 @@ struct SettingsScreen: View {
             message = error.localizedDescription
         }
     }
+}
+
+/// The published privacy policy (also the Privacy Policy URL in App Store Connect).
+enum PrivacyPolicy {
+    static let url = URL(string: "https://claude.ai/artifact/SEuQdUL4GRtoGezyPeZuPy")!
 }
 
 /// The one privacy explanation, shown at setup and in Settings.

@@ -13,6 +13,8 @@ Status: **Decided** (owner chose), **Assumed** (made without asking; owner may v
 | Created-by / last-edited-by in phase 1 | The user's own name, asked once per device at setup and editable in Settings. Stored with the opaque CloudKit user record ID, so phase 2 can tell people apart. |
 | "Did you mean?" ranges | Systolic 70-220, diastolic 40-130, pulse 35-180, weight 80-400 lb, glucose 40-400 mg/dL. Inclusive. Prompts only, never blocks. In `GeorgeCore/.../Validation.swift`. |
 | Build path | Owner's Mac with Xcode and Apple Developer account. |
+| Edit saved over a change from another device (4 December) | The fix the review recommended. When an entry was changed elsewhere after its Edit screen opened, Save first asks "Changed on another device" (who changed it; Save my changes / Cancel). Saving an edit never deletes a reading the form did not show when it opened, so a reading added on the other device is always kept; a reading the form showed and the user cleared is still removed. No schema change. |
+| Privacy policy and support (4 December) | Policy published at https://claude.ai/artifact/SEuQdUL4GRtoGezyPeZuPy (source in `docs/privacy-policy.html`), linked from Settings › Privacy. Support email dianakuskowski@icloud.com. Distribution: unlisted App Store, as the brief says. |
 | Deleted entries after 30 days | Hidden from Recently Deleted, **never erased**. They stay in the database and in CSV backups, marked deleted (priority 1 outranks the 30-day wording). |
 
 ## Assumed, not yet confirmed by the owner

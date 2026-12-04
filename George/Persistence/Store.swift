@@ -25,6 +25,10 @@ struct EntryDraft {
     /// Phase 1: the chosen tags are applied to every measurement in the entry.
     var tagIDs: Set<UUID>
     var note: String
+    /// For an edit: the kinds of reading the form showed when it opened. Only these can be removed
+    /// by clearing a box; a reading added meanwhile on another device is never deleted by this save.
+    /// `nil` (new entries, imports) keeps the plain rule.
+    var shownKinds: Set<MeasurementKind>? = nil
 }
 
 enum StoreError: LocalizedError {
@@ -190,7 +194,8 @@ final class Store: ObservableObject {
         // Phase 1 applies the chosen tags to every measurement. But if the tags were not touched in
         // this edit, each measurement keeps its own (an imported entry may tag readings differently);
         // a reading added in the edit gets the entry's tags.
-        apply(draft.readings, tags: { kind in unchangedTags?[kind] ?? chosen }, to: entry, now: now)
+        apply(draft.readings, tags: { kind in unchangedTags?[kind] ?? chosen }, to: entry, now: now,
+              removable: draft.shownKinds)
 
         try commit()
         return entry.id ?? UUID()
@@ -270,7 +275,9 @@ final class Store: ObservableObject {
     }
 
     /// Makes the entry's measurements match `readings`: one measurement object per reading present.
-    private func apply(_ readings: Readings, tags: (MeasurementKind) -> Set<CDTag>, to entry: CDEntry, now: Date) {
+    /// `removable`: when set, only these kinds may be removed because their box is empty.
+    private func apply(_ readings: Readings, tags: (MeasurementKind) -> Set<CDTag>, to entry: CDEntry, now: Date,
+                       removable: Set<MeasurementKind>? = nil) {
         var existing: [MeasurementKind: [CDMeasurement]] = [:]
         for measurement in entry.measurements ?? [] {
             guard let kind = measurement.kind.flatMap(MeasurementKind.init(rawValue:)) else { continue }
@@ -280,7 +287,9 @@ final class Store: ObservableObject {
         func set(_ kind: MeasurementKind, _ value: Double?, _ secondary: Double? = nil) {
             let current = (existing[kind] ?? []).sorted { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }
             guard let value else {
-                // The reading was cleared in an edit: remove its measurement.
+                // The reading was cleared in an edit: remove its measurement. A reading the form never
+                // showed (added on another device while it was open) is kept.
+                if let removable, !removable.contains(kind) { return }
                 current.forEach(context.delete)
                 return
             }

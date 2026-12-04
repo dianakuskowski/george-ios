@@ -10,11 +10,14 @@ final class EntryFormModel: ObservableObject {
     enum Question: Identifiable {
         case unusualValues([ValidationWarning])
         case alreadyHasEntryThatDay(String)
+        /// The entry was saved elsewhere (another device) after this form opened.
+        case changedElsewhere(String)
 
         var id: String {
             switch self {
             case .unusualValues: return "unusual"
             case .alreadyHasEntryThatDay: return "sameDay"
+            case .changedElsewhere: return "changedElsewhere"
             }
         }
 
@@ -22,6 +25,7 @@ final class EntryFormModel: ObservableObject {
             switch self {
             case .unusualValues: return "Did you mean this?"
             case .alreadyHasEntryThatDay: return "Add another entry?"
+            case .changedElsewhere: return "Changed on another device"
             }
         }
 
@@ -29,7 +33,7 @@ final class EntryFormModel: ObservableObject {
             switch self {
             case .unusualValues(let warnings):
                 return ValidationWarning.combinedMessage(warnings)
-            case .alreadyHasEntryThatDay(let description):
+            case .alreadyHasEntryThatDay(let description), .changedElsewhere(let description):
                 return description
             }
         }
@@ -38,13 +42,14 @@ final class EntryFormModel: ObservableObject {
             switch self {
             case .unusualValues: return "Yes, save it"
             case .alreadyHasEntryThatDay: return "Add another"
+            case .changedElsewhere: return "Save my changes"
             }
         }
 
         var cancelLabel: String {
             switch self {
             case .unusualValues: return "Go back and check"
-            case .alreadyHasEntryThatDay: return "Cancel"
+            case .alreadyHasEntryThatDay, .changedElsewhere: return "Cancel"
             }
         }
     }
@@ -72,13 +77,19 @@ final class EntryFormModel: ObservableObject {
     /// The note as it was when an edit began. An imported note may be longer than `noteLimit`;
     /// it is never cut short just because another field was changed.
     let originalNote: String
+    /// When editing: the entry's last-saved time and the readings it showed when the form opened.
+    private(set) var originalModifiedAt: Date?
+    let shownKinds: Set<MeasurementKind>?
     private var acceptedUnusual = false
     private var acceptedSameDay = false
+    private var acceptedChangedElsewhere = false
 
     /// New entry.
     init() {
         editingID = nil
         originalNote = ""
+        originalModifiedAt = nil
+        shownKinds = nil
     }
 
     /// Editing an existing entry.
@@ -90,6 +101,8 @@ final class EntryFormModel: ObservableObject {
         selectedTagIDs = tagIDs
         note = record.note
         originalNote = record.note
+        originalModifiedAt = record.modifiedAt
+        shownKinds = Set(record.readings.kinds)
     }
 
     /// New typing stops at 500 characters, but an existing longer note keeps its full length.
@@ -127,14 +140,16 @@ final class EntryFormModel: ObservableObject {
     func saveTapped(store: Store, calendar: Calendar = .current) {
         acceptedUnusual = false
         acceptedSameDay = false
+        acceptedChangedElsewhere = false
         proceed(store: store, calendar: calendar)
     }
 
-    /// "Yes, save it" / "Add another" in a question.
+    /// "Yes, save it" / "Add another" / "Save my changes" in a question.
     func confirmQuestion(store: Store, calendar: Calendar = .current) {
         switch question {
         case .some(.unusualValues): acceptedUnusual = true
         case .some(.alreadyHasEntryThatDay): acceptedSameDay = true
+        case .some(.changedElsewhere): acceptedChangedElsewhere = true
         case .none: return
         }
         question = nil
@@ -167,15 +182,32 @@ final class EntryFormModel: ObservableObject {
             return
         }
 
+        if let editingID, !acceptedChangedElsewhere {
+            guard let latest = store.record(id: editingID) else {
+                blockedMessage = StoreError.notFound.localizedDescription
+                return
+            }
+            if latest.modifiedAt != originalModifiedAt {
+                let who = latest.lastEditedBy.isEmpty ? "" : " by \(latest.lastEditedBy)"
+                question = .changedElsewhere(
+                    "This entry was changed\(who) after you opened it. Saving replaces those changes. Readings added there are kept. To see them first, tap Cancel, go back and open the entry again."
+                )
+                return
+            }
+        }
+
         let draft = EntryDraft(
             id: editingID,
             timestamp: when,
             readings: readings,
             tagIDs: selectedTagIDs,
-            note: String(note.prefix(noteCharacterLimit))
+            note: String(note.prefix(noteCharacterLimit)),
+            shownKinds: shownKinds
         )
         do {
             let id = try store.save(draft, now: now)
+            // This form's own save is not a change from elsewhere.
+            if isEditing { originalModifiedAt = store.record(id: id)?.modifiedAt }
             // The reading's own time, so a backdated entry confirms the date and time it was saved for.
             lastSaved = Saved(id: id, time: when)
         } catch {

@@ -1,0 +1,114 @@
+<title>George Privacy Policy</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a calm reference document
+   IDEA the printed privacy leaflet that comes in a medical device box
+   PICTURE a map of where readings live: your devices, your iCloud, your files; the developer box stays empty
+   COLOUR white, ink, one clinical blue, pale blue fields
+   TYPE Hanken Grotesk throughout
+   LAYOUT title and one-line answer across the top, the map beneath, then one reading column */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1216);--ink:light-dark(#111418,#e8ecf1);--soft:light-dark(#4a525c,#a9b2bd);--blue:light-dark(#1f5fd1,#7aa7ff);--field:light-dark(#eef3fc,#18202c);--rule:light-dark(#d9dee5,#2a313b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;font-weight:700}
+.lede{font-size:21px;line-height:1.45;margin:0 0 6px;max-width:40em}
+.date{color:var(--soft);font-size:15px;margin:0}
+.map{background:var(--field)}
+.places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.place{background:var(--bg);border:1px solid var(--rule);border-radius:12px;padding:18px}
+.place h3{margin:0 0 6px;font-size:18px}
+.place p{margin:0;font-size:15px;color:var(--soft)}
+.place .icon{width:44px;height:44px;margin-bottom:10px;color:var(--blue)}
+.none{border-style:dashed;background:transparent}
+.none .icon{color:var(--soft)}
+.flow{margin:14px 0 0;font-size:15px;color:var(--soft)}
+h2{font-size:24px;line-height:1.2;letter-spacing:-.01em;margin:40px 0 8px}
+h2:first-child{margin-top:0}
+p,li{max-width:42em}
+ul{padding-left:1.2em}
+li{margin-bottom:6px}
+.steps{background:var(--field);border-radius:12px;padding:16px 20px;margin:12px 0}
+.steps ol{margin:0;padding-left:1.3em}
+footer{border-top:1px solid var(--rule);color:var(--soft);font-size:15px}
+@media(max-width:640px){.places{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<header class="band"><div class="wrap">
+<h1>George privacy policy</h1>
+<p class="lede">George collects nothing. Your readings stay on your devices and in your own iCloud account. The developer never receives them.</p>
+<p class="date">Effective December 4, 2026</p>
+</div></header>
+
+<section class="band map" aria-label="Where your readings are kept"><div class="wrap">
+<div class="places">
+<div class="place">
+<svg class="icon" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="12" y="4" width="20" height="36" rx="4"/><path d="M19 35h6"/></svg>
+<h3>Your iPhone and iPad</h3>
+<p>Every reading, note and tag you enter is saved on the device first.</p>
+</div>
+<div class="place">
+<svg class="icon" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M13 32h19a7 7 0 0 0 0-14 10 10 0 0 0-19-2 8 8 0 0 0 0 16z"/></svg>
+<h3>Your iCloud account</h3>
+<p>Readings sync through your private iCloud database, and a monthly backup file goes to iCloud Drive.</p>
+</div>
+<div class="place none">
+<svg class="icon" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="22" cy="22" r="15"/><path d="M11 33 33 11"/></svg>
+<h3>The developer</h3>
+<p>Receives nothing. No servers, accounts, analytics, advertising or tracking.</p>
+</div>
+</div>
+<p class="flow">George talks only to Apple's iCloud, under your own Apple Account. It makes no other network connections.</p>
+</div></section>
+
+<main class="band"><div class="wrap">
+<h2>What George stores</h2>
+<ul>
+<li>Your name, so each entry can show who added or last changed it.</li>
+<li>The name and date of birth of the person whose readings you log.</li>
+<li>Readings: blood pressure, pulse, weight and blood glucose, with the date and time, notes and tags.</li>
+</ul>
+<p>George does not read from or write to Apple Health, and it does not use your location, contacts, photos, camera or microphone.</p>
+
+<h2>Where it is kept</h2>
+<p><strong>On your devices.</strong> George keeps its data on each iPhone or iPad where you use it.</p>
+<p><strong>In your iCloud.</strong> George syncs through the private iCloud database of your Apple Account, so your devices stay up to date. Only you can reach this database. The names, date of birth, readings, notes and tags are stored in encrypted fields, which Apple cannot read.</p>
+<p><strong>In iCloud Drive.</strong> George saves a monthly backup spreadsheet (a CSV file) in a "George" folder in your iCloud Drive. You can open it in the Files app or on iCloud.com. It is an ordinary file and is not encrypted the way the iCloud database fields are.</p>
+<p>Apple's handling of iCloud data is covered by Apple's own privacy policy, at apple.com/legal/privacy.</p>
+
+<h2>What leaves your devices</h2>
+<p>Nothing goes to the developer or to any third party. George contains no analytics, crash reporting, advertising or other third-party code.</p>
+<p>Only you decide when readings leave iCloud. When you export a PDF or CSV, you choose where it goes, such as Mail, Messages or a doctor's portal. Anyone you give the file to can read it.</p>
+
+<h2>Sharing</h2>
+<p>George does not share your readings with anyone. If a future version lets you invite someone to see them, only the people you invite will have access, and this policy will be updated first.</p>
+
+<h2>Keeping and deleting your data</h2>
+<p>When you delete an entry, George moves it to Recently Deleted. After 30 days it no longer appears there, but it stays in the database and in the backup files, marked as deleted. This is so a reading is never lost by accident.</p>
+<p>To erase everything George has stored:</p>
+<div class="steps"><ol>
+<li>On your iPhone, open Settings, tap your name, then iCloud, then Storage (or Manage Storage), then George, and choose Delete Data.</li>
+<li>In the Files app, open iCloud Drive and delete the George folder.</li>
+<li>Delete the George app from each device.</li>
+</ol></div>
+<p>The developer holds no copy, so there is nothing for the developer to delete, and no request is needed.</p>
+
+<h2>Medical information</h2>
+<p>George records the numbers you enter. It does not interpret readings, give medical advice or measure anything itself. Talk to a doctor about your readings and before making medical decisions.</p>
+
+<h2>Children</h2>
+<p>George is not directed to children under 13 and collects no information from anyone.</p>
+
+<h2>Changes to this policy</h2>
+<p>If George ever changes what it stores or where, this page will be updated before that version is released, and the effective date above will change.</p>
+
+<h2>Questions</h2>
+<p>Email the developer at <a href="mailto:dianakuskowski@icloud.com">dianakuskowski@icloud.com</a>.</p>
+</div></main>
+
+<footer class="band"><div class="wrap">George is an independent app. iCloud and Apple Account are trademarks of Apple Inc.</div></footer>

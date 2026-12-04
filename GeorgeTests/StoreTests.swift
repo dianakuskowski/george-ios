@@ -110,6 +110,55 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(store.entries.count, 1, "editing must not create a second entry")
     }
 
+    func testEditKeepsAReadingAddedElsewhereWhileTheFormWasOpen() throws {
+        let id = try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(pulse: 64), tagIDs: [], note: ""))
+        // Another device adds a weight to the same entry while this device's edit form is open.
+        try store.save(EntryDraft(id: id, timestamp: noon, readings: Readings(pulse: 64, weight: 182.4), tagIDs: [], note: ""))
+        // The open form only ever showed the pulse.
+        try store.save(EntryDraft(id: id, timestamp: noon, readings: Readings(pulse: 66), tagIDs: [], note: "",
+                                  shownKinds: [.pulse]))
+
+        let record = try XCTUnwrap(store.record(id: id))
+        XCTAssertEqual(record.readings.pulse, 66)
+        XCTAssertEqual(record.readings.weight, 182.4, "a reading the form never showed must not be deleted")
+    }
+
+    func testEditStillRemovesAReadingTheFormShowedAndTheUserCleared() throws {
+        let id = try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(pulse: 64, weight: 182), tagIDs: [], note: ""))
+        try store.save(EntryDraft(id: id, timestamp: noon, readings: Readings(pulse: 64), tagIDs: [], note: "",
+                                  shownKinds: [.pulse, .weight]))
+        XCTAssertNil(try XCTUnwrap(store.record(id: id)).readings.weight)
+    }
+
+    @MainActor
+    func testEditFormAsksBeforeSavingOverAChangeFromAnotherDevice() throws {
+        let id = try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(pulse: 64), tagIDs: [], note: ""), now: noon)
+        let model = EntryFormModel(editing: try XCTUnwrap(store.record(id: id)), tagIDs: [])
+        identity.displayName = "Anna"
+        try store.save(EntryDraft(id: id, timestamp: noon, readings: Readings(pulse: 64, weight: 182.4), tagIDs: [], note: "from iPad"),
+                       now: noon.addingTimeInterval(60))
+
+        model.saveTapped(store: store)
+        guard case .changedElsewhere(let message) = model.question else {
+            return XCTFail("expected the changed-elsewhere question, got \(String(describing: model.question))")
+        }
+        XCTAssertTrue(message.contains("Anna"))
+        XCTAssertNil(model.lastSaved, "nothing is saved until the person chooses")
+
+        model.confirmQuestion(store: store)
+        XCTAssertNotNil(model.lastSaved)
+        XCTAssertEqual(try XCTUnwrap(store.record(id: id)).readings.weight, 182.4, "the weight added on the iPad is kept")
+    }
+
+    @MainActor
+    func testEditFormSavesWithoutAskingWhenNothingChangedElsewhere() throws {
+        let id = try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(pulse: 64), tagIDs: [], note: ""), now: noon)
+        let model = EntryFormModel(editing: try XCTUnwrap(store.record(id: id)), tagIDs: [])
+        model.saveTapped(store: store)
+        XCTAssertNil(model.question)
+        XCTAssertNotNil(model.lastSaved)
+    }
+
     func testSeveralEntriesOnOneDay() throws {
         try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(pulse: 64), tagIDs: [], note: ""))
         try store.save(EntryDraft(id: nil, timestamp: noon.addingTimeInterval(3600), readings: Readings(pulse: 70), tagIDs: [], note: ""))
