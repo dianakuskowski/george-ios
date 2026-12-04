@@ -15,6 +15,7 @@ struct ExportScreen: View {
 
     @EnvironmentObject private var store: Store
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var kind: Kind = .month
     @State private var anchor: Date
@@ -22,14 +23,29 @@ struct ExportScreen: View {
     @State private var customEnd: Date
     @State private var preview: ReportPreview?
     @State private var nothingToExport = false
+    /// The default these dates were last given, to tell untouched dates from ones she chose.
+    @State private var appliedDefault: ExportDates
 
     init() {
         // Default: the last full month.
-        let calendar = Calendar.current
-        let span = PeriodMath.span(for: PeriodMath.lastFullMonth(before: Date(), calendar: calendar), calendar: calendar)
-        _anchor = State(initialValue: span.start)
-        _customStart = State(initialValue: span.start)
-        _customEnd = State(initialValue: span.lastDay(calendar: calendar))
+        let defaults = ExportDates.lastFullMonth(now: Date(), calendar: .current)
+        _anchor = State(initialValue: defaults.anchor)
+        _customStart = State(initialValue: defaults.firstDay)
+        _customEnd = State(initialValue: defaults.lastDay)
+        _appliedDefault = State(initialValue: defaults)
+    }
+
+    /// This tab can stay in memory across a month end (or a time zone change). Untouched dates
+    /// move to the new last full month; dates she chose are left alone.
+    private func refreshDefaultDates() {
+        let fresh = ExportDates.lastFullMonth(now: Date(), calendar: .current)
+        guard fresh != appliedDefault else { return }
+        let current = ExportDates(anchor: anchor, firstDay: customStart, lastDay: customEnd)
+        let updated = ExportDates.refreshed(current: current, applied: appliedDefault, fresh: fresh)
+        anchor = updated.anchor
+        customStart = updated.firstDay
+        customEnd = updated.lastDay
+        appliedDefault = fresh
     }
 
     private var period: ReportPeriod {
@@ -102,6 +118,16 @@ struct ExportScreen: View {
             }
         }
         .navigationTitle("Export PDF")
+        .onAppear(perform: refreshDefaultDates)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshDefaultDates() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            refreshDefaultDates()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+            refreshDefaultDates()
+        }
         .alert("Nothing to export", isPresented: $nothingToExport) {
             Button("OK", role: .cancel) {}
         } message: {

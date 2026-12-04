@@ -120,3 +120,37 @@ public enum PeriodMath {
         return first == last ? first : "\(first) to \(last)"
     }
 }
+
+/// The dates the export screen starts with: the last full month, as the anchor for Day/Week/Month
+/// and as the first and last day for a custom range.
+public struct ExportDates: Equatable, Sendable {
+    public var anchor: Date
+    public var firstDay: Date
+    public var lastDay: Date
+
+    public init(anchor: Date, firstDay: Date, lastDay: Date) {
+        self.anchor = anchor
+        self.firstDay = firstDay
+        self.lastDay = lastDay
+    }
+
+    /// The default for `now` in the device's calendar and time zone.
+    public static func lastFullMonth(now: Date, calendar: Calendar) -> ExportDates {
+        let span = PeriodMath.span(for: PeriodMath.lastFullMonth(before: now, calendar: calendar), calendar: calendar)
+        let lastDay = span.lastDay(calendar: calendar)
+        return ExportDates(anchor: span.start, firstDay: span.start, lastDay: lastDay)
+    }
+
+    /// The screen can stay in memory for weeks, and the time zone can change under it. This moves
+    /// any date she has not touched (still equal to the default it was given) to the new default,
+    /// and leaves anything she chose alone.
+    public static func refreshed(current: ExportDates, applied: ExportDates, fresh: ExportDates) -> ExportDates {
+        var result = current
+        if current.anchor == applied.anchor { result.anchor = fresh.anchor }
+        if current.firstDay == applied.firstDay && current.lastDay == applied.lastDay {
+            result.firstDay = fresh.firstDay
+            result.lastDay = fresh.lastDay
+        }
+        return result
+    }
+}

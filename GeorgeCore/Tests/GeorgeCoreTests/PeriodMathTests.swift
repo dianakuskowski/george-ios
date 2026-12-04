@@ -119,6 +119,35 @@ final class PeriodMathTests: XCTestCase {
         XCTAssertEqual(PeriodMath.fileName(for: period, calendar: cal), "George 2026-02.pdf")
     }
 
+    func testExportDefaultMovesOnWhenTheMonthChanges() {
+        let cal = calendar("America/New_York")
+        let november20 = ExportDates.lastFullMonth(now: date(2026, 11, 20, 9, in: cal), calendar: cal)
+        XCTAssertEqual(november20, ExportDates(anchor: date(2026, 10, 1, in: cal), firstDay: date(2026, 10, 1, in: cal), lastDay: date(2026, 10, 31, in: cal)))
+        let december2 = ExportDates.lastFullMonth(now: date(2026, 12, 2, 9, in: cal), calendar: cal)
+
+        // Untouched: everything moves to November.
+        XCTAssertEqual(ExportDates.refreshed(current: november20, applied: november20, fresh: december2), december2)
+
+        // A day she picked herself is kept; the untouched custom range still moves.
+        var chosen = november20
+        chosen.anchor = date(2026, 10, 15, in: cal)
+        let result = ExportDates.refreshed(current: chosen, applied: november20, fresh: december2)
+        XCTAssertEqual(result.anchor, date(2026, 10, 15, in: cal))
+        XCTAssertEqual(result.firstDay, december2.firstDay)
+        XCTAssertEqual(result.lastDay, date(2026, 11, 30, in: cal))
+    }
+
+    func testExportDefaultFollowsATimeZoneChange() {
+        let ny = calendar("America/New_York")
+        let chicago = calendar("America/Chicago")
+        let now = date(2026, 12, 2, 9, in: ny)
+        let applied = ExportDates.lastFullMonth(now: now, calendar: ny)
+        let fresh = ExportDates.lastFullMonth(now: now, calendar: chicago)
+        let result = ExportDates.refreshed(current: applied, applied: applied, fresh: fresh)
+        XCTAssertEqual(PeriodMath.isoDay(result.anchor, calendar: chicago), "2026-11-01")
+        XCTAssertEqual(PeriodMath.isoDay(result.lastDay, calendar: chicago), "2026-11-30")
+    }
+
     func testFileNames() {
         let cal = calendar("America/New_York")
         XCTAssertEqual(PeriodMath.fileName(for: .month(containing: date(2026, 11, 9, in: cal)), calendar: cal), "George 2026-11.pdf")
