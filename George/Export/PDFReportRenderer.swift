@@ -20,10 +20,20 @@ enum PDFReportRenderer {
     private static let metaFont = UIFont.systemFont(ofSize: 10)
 
     struct Layout {
-        /// Row indexes on each page.
+        /// Piece indexes on each page.
         var pages: [[Int]]
+        /// Height of each piece.
         var rowHeights: [CGFloat]
+        /// The cells drawn for each piece. Usually one piece per entry; an entry whose note is taller
+        /// than a page is split into several pieces, the later ones marked "(continued)".
+        var pieces: [[String]]
+        /// The entry (row of the report) each piece came from.
+        var sourceRows: [Int]
     }
+
+    static let noteColumn = 7
+    static let continuedMark = "(continued)"
+    static let continuesMark = "(continues on next page)"
 
     static func render(_ content: ReportContent) -> Data {
         let layout = layout(for: content)
@@ -38,8 +48,8 @@ enum PDFReportRenderer {
                 context.beginPage()
                 var y = drawHeader(content, page: pageIndex + 1, of: layout.pages.count)
                 y = drawRow(ReportContent.columnTitles, at: y, height: tableHeaderHeight(), font: headFont, shaded: true)
-                for rowIndex in rowIndexes {
-                    y = drawRow(content.rows[rowIndex].cells, at: y, height: layout.rowHeights[rowIndex], font: bodyFont, shaded: false)
+                for pieceIndex in rowIndexes {
+                    y = drawRow(layout.pieces[pieceIndex], at: y, height: layout.rowHeights[pieceIndex], font: bodyFont, shaded: false)
                 }
             }
         }
@@ -55,8 +65,17 @@ enum PDFReportRenderer {
     static func layout(for content: ReportContent) -> Layout {
         let available = bodyAvailableHeight
 
-        // A single enormous note may not be taller than a page; it is clipped rather than lost from the table.
-        let heights = content.rows.map { min(rowHeight($0.cells, font: bodyFont), available) }
+        // A note taller than a page is split across pages ("Long notes wrap", BRIEF.md), never cut off.
+        var pieces: [[String]] = []
+        var sourceRows: [Int] = []
+        for (index, row) in content.rows.enumerated() {
+            for cells in split(row.cells, available: available) {
+                pieces.append(cells)
+                sourceRows.append(index)
+            }
+        }
+        // `min` only matters if a non-note cell alone were taller than a page, which entries cannot produce.
+        let heights = pieces.map { min(rowHeight($0, font: bodyFont), available) }
 
         var pages: [[Int]] = [[]]
         var used: CGFloat = 0
@@ -68,7 +87,55 @@ enum PDFReportRenderer {
             pages[pages.count - 1].append(index)
             used += height
         }
-        return Layout(pages: pages, rowHeights: heights)
+        return Layout(pages: pages, rowHeights: heights, pieces: pieces, sourceRows: sourceRows)
+    }
+
+    /// Splits a row whose note does not fit on one page. Each piece fits the page; every piece
+    /// after the first repeats the date and time, and the note says where it continues.
+    static func split(_ cells: [String], available: CGFloat) -> [[String]] {
+        guard cells.count > noteColumn, rowHeight(cells, font: bodyFont) > available else { return [cells] }
+
+        var result: [[String]] = []
+        var base = cells
+        var lead = ""
+        var remaining = Array(cells[noteColumn])
+        while true {
+            var whole = base
+            whole[noteColumn] = lead + String(remaining)
+            if rowHeight(whole, font: bodyFont) <= available {
+                result.append(whole)
+                return result
+            }
+            func piece(_ count: Int) -> [String] {
+                var cells = base
+                let text = String(remaining[0..<count]).trimmingCharacters(in: .whitespacesAndNewlines)
+                cells[noteColumn] = lead + text + " " + continuesMark
+                return cells
+            }
+            // The longest start of the note that still fits.
+            var low = 1, high = remaining.count - 1, best = 0
+            while low <= high {
+                let mid = (low + high) / 2
+                if rowHeight(piece(mid), font: bodyFont) <= available { best = mid; low = mid + 1 } else { high = mid - 1 }
+            }
+            guard best > 0 else {
+                // Other cells leave no room for any note text; draw as is rather than loop forever.
+                result.append(whole)
+                return result
+            }
+            // Break between words where possible.
+            var cut = best
+            if let space = remaining[0..<best].lastIndex(where: { $0.isWhitespace }), space > best / 2 {
+                cut = space + 1
+            }
+            result.append(piece(cut))
+            remaining = Array(String(remaining[cut...]).drop(while: { $0.isWhitespace }))
+            if remaining.isEmpty { return result }
+
+            // Later pieces: date and time only, so the reader knows which entry the text belongs to.
+            base = cells.indices.map { $0 <= 1 ? cells[$0] : "" }
+            lead = continuedMark + " "
+        }
     }
 
     private static var tableWidth: CGFloat { pageSize.width - margin * 2 }

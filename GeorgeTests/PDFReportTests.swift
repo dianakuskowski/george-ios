@@ -117,6 +117,33 @@ final class PDFReportTests: XCTestCase {
         }
     }
 
+    /// A note taller than a whole page (possible from a CSV import) is split across pages, never cut off.
+    func testNoteTallerThanAPageIsSplitAcrossPagesWithNothingLost() throws {
+        let tokens = (1...420).map { "w\($0)x" }
+        let huge = tokens.joined(separator: " ")
+        let content = try makeContent(entries: 3) { $0 == 1 ? huge : "short note \($0)" }
+        let layout = PDFReportRenderer.layout(for: content)
+
+        XCTAssertGreaterThan(layout.sourceRows.filter { $0 == 1 }.count, 1, "the huge note is split")
+        XCTAssertEqual(layout.sourceRows.filter { $0 != 1 }.count, 2, "other rows are not split")
+        for height in layout.rowHeights {
+            XCTAssertLessThanOrEqual(height, PDFReportRenderer.bodyAvailableHeight)
+        }
+        // Every piece fits without clipping.
+        for (index, cells) in layout.pieces.enumerated() {
+            XCTAssertLessThanOrEqual(PDFReportRenderer.textHeight(cells[PDFReportRenderer.noteColumn], column: PDFReportRenderer.noteColumn) + 8,
+                                     layout.rowHeights[index] + 0.5)
+        }
+
+        let (pdf, _) = try document(content)
+        XCTAssertGreaterThan(pdf.pageCount, 1)
+        let all = (0..<pdf.pageCount).map { squashed(pdf.page(at: $0)?.string) }.joined()
+        for token in tokens {
+            XCTAssertEqual(all.components(separatedBy: token).count - 1, 1, "\(token) must appear exactly once")
+        }
+        XCTAssertTrue(all.contains(squashed(PDFReportRenderer.continuedMark)))
+    }
+
     func testEveryDateOfTheYearFitsOnOneLine() throws {
         let records = (0..<365).map { day in
             EntryRecord(timestamp: date(2026, 1, 1 + day, 8), readings: Readings(pulse: 64))
