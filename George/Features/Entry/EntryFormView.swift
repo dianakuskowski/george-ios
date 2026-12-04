@@ -80,9 +80,19 @@ struct EntryFormView: View {
     @ViewBuilder
     private func card(for block: EntryFormLayout.Block) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(block.title).font(.title3.weight(.semibold))
-                Text(block.unit).font(.subheadline).foregroundStyle(.secondary)
+            Group {
+                if typeSize.isAccessibilitySize {
+                    // Unit under the title, so "Blood pressure" gets the full width and is not hyphenated.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(block.title).font(.title3.weight(.semibold))
+                        Text(block.unit).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                } else {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(block.title).font(.title3.weight(.semibold))
+                        Text(block.unit).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
             }
             .accessibilityHidden(true)
 

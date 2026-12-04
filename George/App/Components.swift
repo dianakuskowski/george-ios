@@ -68,23 +68,40 @@ struct FlowLayout: Layout {
 /// "Backed up" or "Not backed up - check iCloud", always visible on the main screen. Tap for details.
 struct SyncStatusBar: View {
     @EnvironmentObject private var sync: SyncMonitor
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showingDetails = false
 
     var body: some View {
         Button {
             showingDetails = true
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .imageScale(.large)
-                    .accessibilityHidden(true)
-                Text(sync.status.headline)
-                    .font(.headline)
-                    .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: "info.circle")
-                    .accessibilityHidden(true)
+            Group {
+                if typeSize.isAccessibilitySize {
+                    // Icon above the words, so the words get the full width and wrap only between words.
+                    VStack(alignment: .leading, spacing: 4) {
+                        Image(systemName: icon)
+                            .accessibilityHidden(true)
+                        Text(sync.status.headline)
+                            .font(.headline)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                } else {
+                    HStack(spacing: 10) {
+                        Image(systemName: icon)
+                            .imageScale(.large)
+                            .accessibilityHidden(true)
+                        Text(sync.status.headline)
+                            .font(.headline)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: "info.circle")
+                            .accessibilityHidden(true)
+                    }
+                }
             }
+            // Large enough to read, but never so large it pushes the reading boxes off the first screen.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .padding(.vertical, 10)
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
