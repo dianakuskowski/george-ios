@@ -324,6 +324,12 @@ public struct ImportPlan: Equatable, Sendable {
 
     public init() {}
 
+    /// New rows that will show in History.
+    public var newLive: [EntryRecord] { new.filter { !$0.isDeleted } }
+    /// New rows that were deleted when the backup was made. They are added as deleted,
+    /// so the file restores exactly, and do not show in History.
+    public var newDeleted: [EntryRecord] { new.filter(\.isDeleted) }
+
     /// `existing` must include soft-deleted entries, so a deleted entry is not resurrected by a re-import.
     public static func make(rows: [BackupCSV.ParsedRow], existing: [EntryRecord]) -> ImportPlan {
         var plan = ImportPlan()

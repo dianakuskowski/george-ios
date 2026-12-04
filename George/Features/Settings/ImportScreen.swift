@@ -11,7 +11,7 @@ struct ImportScreen: View {
     @State private var rows: [BackupCSV.ParsedRow] = []
     @State private var fileName = ""
     @State private var message: String?
-    @State private var finishedCount: Int?
+    @State private var finished: (live: Int, deleted: Int)?
 
     var body: some View {
         List {
@@ -26,9 +26,9 @@ struct ImportScreen: View {
                 Text("The file needs a \"date\" column and at least one of: systolic, diastolic, pulse, weight_lb, glucose_mg_dl. It may also have time, tags and note columns. A CSV saved by George works as it is.")
             }
 
-            if let finishedCount {
+            if let finished {
                 Section {
-                    Label(finishedCount == 1 ? "1 entry was added." : "\(finishedCount) entries were added.", systemImage: "checkmark.circle.fill")
+                    Label(Self.finishedText(live: finished.live, deleted: finished.deleted), systemImage: "checkmark.circle.fill")
                         .font(.title3.bold())
                         .foregroundStyle(.green)
                 }
@@ -36,7 +36,11 @@ struct ImportScreen: View {
 
             if let plan {
                 Section("What is in \(fileName)") {
-                    summaryRow("New entries to add", plan.new.count)
+                    summaryRow("New entries to add", plan.newLive.count)
+                    if !plan.newDeleted.isEmpty {
+                        // Backups keep deleted entries; they come back as deleted, not as live readings.
+                        summaryRow("Deleted entries (added as deleted)", plan.newDeleted.count)
+                    }
                     summaryRow("Already in George (will be skipped)", plan.duplicates.count)
                     if !plan.repeatedInFile.isEmpty {
                         summaryRow("Repeated in this file (will be skipped)", plan.repeatedInFile.count)
@@ -47,9 +51,9 @@ struct ImportScreen: View {
                             .font(.headline)
                     } else {
                         Button {
-                            runImport(plan)
+                            runImport()
                         } label: {
-                            Text(plan.new.count == 1 ? "Add 1 entry" : "Add \(plan.new.count) entries")
+                            Text(Self.addButtonText(live: plan.newLive.count, deleted: plan.newDeleted.count))
                                 .font(.title3.bold())
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
@@ -57,9 +61,9 @@ struct ImportScreen: View {
                     }
                 }
 
-                if !plan.new.isEmpty {
+                if !plan.newLive.isEmpty {
                     Section("New entries") {
-                        ForEach(plan.new.sorted { $0.timestamp > $1.timestamp }) { record in
+                        ForEach(plan.newLive.sorted { $0.timestamp > $1.timestamp }) { record in
                             EntryRow(record: record, showsDate: true)
                         }
                     }
@@ -97,8 +101,22 @@ struct ImportScreen: View {
         }
     }
 
+    static func addButtonText(live: Int, deleted: Int) -> String {
+        if live == 0 { return deleted == 1 ? "Add 1 deleted entry" : "Add \(deleted) deleted entries" }
+        return live == 1 ? "Add 1 entry" : "Add \(live) entries"
+    }
+
+    static func finishedText(live: Int, deleted: Int) -> String {
+        let main = live == 1 ? "1 entry was added" : "\(live) entries were added"
+        switch deleted {
+        case 0: return main + "."
+        case 1: return main + ", plus 1 deleted entry kept as deleted."
+        default: return main + ", plus \(deleted) deleted entries kept as deleted."
+        }
+    }
+
     private func load(_ url: URL) {
-        finishedCount = nil
+        finished = nil
         plan = nil
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
@@ -120,11 +138,13 @@ struct ImportScreen: View {
         }
     }
 
-    private func runImport(_ plan: ImportPlan) {
+    private func runImport() {
         do {
             // Check again just before adding: entries may have arrived from iCloud while the preview was open.
             let current = ImportPlan.make(rows: rows, existing: store.allRecords())
-            finishedCount = try store.importRecords(current.new)
+            let added = try store.importRecords(current.new)
+            let deleted = min(current.newDeleted.count, added)
+            finished = (live: added - deleted, deleted: deleted)
             self.plan = nil
             rows = []
         } catch {

@@ -275,6 +275,13 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(Set(all.map(\.id)), [a.id, b.id])
     }
 
+    func testImportWordingCountsDeletedEntriesSeparately() {
+        XCTAssertEqual(ImportScreen.finishedText(live: 95, deleted: 5), "95 entries were added, plus 5 deleted entries kept as deleted.")
+        XCTAssertEqual(ImportScreen.finishedText(live: 1, deleted: 0), "1 entry was added.")
+        XCTAssertEqual(ImportScreen.addButtonText(live: 95, deleted: 5), "Add 95 entries")
+        XCTAssertEqual(ImportScreen.addButtonText(live: 0, deleted: 2), "Add 2 deleted entries")
+    }
+
     func testHiddenPresetStaysHiddenWhenANewDevicesCopyIsMerged() throws {
         let evening = try tagID("Evening")
         try store.setTagHidden(id: evening, hidden: true)

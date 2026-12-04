@@ -189,6 +189,15 @@ final class CSVTests: XCTestCase {
         XCTAssertTrue(plan.duplicates.isEmpty)
     }
 
+    func testDeletedRowsInABackupAreCountedSeparately() throws {
+        var records = sample()
+        records[1].deletedAt = date(2026, 11, 20)
+        let plan = ImportPlan.make(rows: try BackupCSV.decode(BackupCSV.encode(records, calendar: calendar), calendar: calendar), existing: [])
+        XCTAssertEqual(plan.new.count, records.count)
+        XCTAssertEqual(plan.newDeleted.map(\.id), [records[1].id])
+        XCTAssertEqual(plan.newLive.count, records.count - 1)
+    }
+
     func testRowRepeatedInFileAndAlreadyStoredCountsAsAlreadyInGeorge() throws {
         let text = "date,time,pulse\n2026-11-05,07:05,64\n2026-11-05,07:05,64\n"
         let stored = [EntryRecord(timestamp: date(2026, 11, 5, 7, 5), readings: Readings(pulse: 64))]
