@@ -55,6 +55,14 @@ final class SyncMonitor: ObservableObject {
         self.defaults = defaults
     }
 
+    #if DEBUG
+    /// Screenshot mode only (see ScreenshotSample): no iCloud runs, so show the everyday state.
+    func showBackedUpForScreenshots() {
+        status = .backedUp
+        initialDownloadFinished = true
+    }
+    #endif
+
     func start() {
         guard observers.isEmpty else { return }
         let center = NotificationCenter.default

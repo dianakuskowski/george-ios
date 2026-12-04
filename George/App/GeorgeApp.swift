@@ -32,13 +32,19 @@ final class AppServices: ObservableObject {
     static let isRunningTests = NSClassFromString("XCTestCase") != nil
 
     init() {
-        let testing = Self.isRunningTests
+        var testing = Self.isRunningTests
+        #if DEBUG
+        if ScreenshotSample.isOn { testing = true }
+        #endif
         persistence = PersistenceController(inMemory: testing)
         identity = Identity()
         store = Store(persistence: persistence, identity: identity)
         sync = SyncMonitor(containerIdentifier: PersistenceController.cloudContainerIdentifier)
         backup = CSVBackupService(containerIdentifier: PersistenceController.cloudContainerIdentifier)
 
+        #if DEBUG
+        if ScreenshotSample.isOn { ScreenshotSample.fill(store: store, identity: identity, sync: sync) }
+        #endif
         guard !testing else { return }
         store.onLocalChange = { [weak sync] in sync?.noteLocalChange() }
         sync.start()
@@ -54,6 +60,9 @@ final class AppServices: ObservableObject {
     /// Runs each time the app comes to the front.
     func becameActive() async {
         guard !Self.isRunningTests else { return }
+        #if DEBUG
+        if ScreenshotSample.isOn { return }
+        #endif
         await sync.refreshAccount()
         await identity.refreshCloudUserID(containerIdentifier: PersistenceController.cloudContainerIdentifier)
         store.reload()
@@ -92,18 +101,26 @@ struct RootView: View {
 }
 
 struct MainTabs: View {
+    @State private var selection: String = {
+        #if DEBUG
+        return ScreenshotSample.tab ?? "add"
+        #else
+        return "add"
+        #endif
+    }()
+
     var body: some View {
-        TabView {
-            Tab("Add", systemImage: "plus.circle.fill") {
+        TabView(selection: $selection) {
+            Tab("Add", systemImage: "plus.circle.fill", value: "add") {
                 NavigationStack { EntryScreen() }
             }
-            Tab("History", systemImage: "list.bullet") {
+            Tab("History", systemImage: "list.bullet", value: "history") {
                 NavigationStack { HistoryScreen() }
             }
-            Tab("Export", systemImage: "doc.text") {
+            Tab("Export", systemImage: "doc.text", value: "export") {
                 NavigationStack { ExportScreen() }
             }
-            Tab("Settings", systemImage: "gearshape") {
+            Tab("Settings", systemImage: "gearshape", value: "settings") {
                 NavigationStack { SettingsScreen() }
             }
         }

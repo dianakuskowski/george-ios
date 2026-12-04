@@ -192,8 +192,8 @@ struct PrivacyText: View {
         VStack(alignment: .leading, spacing: 18) {
             point("lock.shield", "Your readings stay with you",
                   "They are kept on your own devices and in your own iCloud. Nothing is sent to the people who made this app, or to anyone else.")
-            point("person.2", "Only people you invite can see them",
-                  "Nobody else can see the readings unless you choose to invite them.")
+            point("person.2", "Nobody else can see them",
+                  "George does not share your readings with anyone.")
             point("doc", "PDFs and spreadsheet files are yours",
                   "When you save a PDF or CSV, it is an ordinary file. You decide where it goes and who gets it. Anyone you give it to can read it.")
             point("eye.slash", "No tracking",
