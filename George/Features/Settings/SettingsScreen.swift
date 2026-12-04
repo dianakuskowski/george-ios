@@ -11,6 +11,7 @@ struct SettingsScreen: View {
     @State private var birthDate = Date()
     @State private var loadedPatient: PatientInfo?
     @State private var yourName = ""
+    @State private var choosingBirthDate = false
     @State private var csvExport: DataFile?
     @State private var exportingCSV = false
     @State private var message: String?
@@ -27,7 +28,24 @@ struct SettingsScreen: View {
                 TextField("Patient's name", text: $patientName)
                     .textContentType(.name)
                     .accessibilityLabel("Patient's name")
-                DatePicker("Date of birth", selection: $birthDate, in: ...Date.now, displayedComponents: .date)
+                // The compact picker shortens the year in a Form row ("1/15/50"), so the full date is
+                // shown here as in setup and on the PDF ("Jan 15, 1950"); tapping opens a calendar.
+                Button {
+                    withAnimation { choosingBirthDate.toggle() }
+                } label: {
+                    LabeledContent {
+                        Text(birthDate.formatted(date: .abbreviated, time: .omitted))
+                            .foregroundStyle(Color.accentColor)
+                    } label: {
+                        Text("Date of birth").foregroundStyle(Color.primary)
+                    }
+                }
+                .accessibilityLabel("Date of birth, \(birthDate.formatted(date: .long, time: .omitted))")
+                .accessibilityHint(choosingBirthDate ? "Hides the calendar" : "Shows a calendar to change it")
+                if choosingBirthDate {
+                    DatePicker("Date of birth", selection: $birthDate, in: ...Date.now, displayedComponents: .date)
+                        .datePickerStyle(.graphical)
+                }
                 if patientChanged {
                     Button("Save changes") { savePatient() }
                         .font(.headline)
