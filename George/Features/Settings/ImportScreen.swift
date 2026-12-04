@@ -38,6 +38,9 @@ struct ImportScreen: View {
                 Section("What is in \(fileName)") {
                     summaryRow("New entries to add", plan.new.count)
                     summaryRow("Already in George (will be skipped)", plan.duplicates.count)
+                    if !plan.repeatedInFile.isEmpty {
+                        summaryRow("Repeated in this file (will be skipped)", plan.repeatedInFile.count)
+                    }
                     summaryRow("Rows that could not be read", plan.invalid.count)
                     if plan.new.isEmpty {
                         Text("There is nothing new to add from this file.")

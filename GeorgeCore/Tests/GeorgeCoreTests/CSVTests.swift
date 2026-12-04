@@ -185,7 +185,17 @@ final class CSVTests: XCTestCase {
         let text = "date,time,pulse\n2026-11-05,07:05,64\n2026-11-05,07:05,64\n2026-11-05,07:05,66\n2026-11-05,07:06,64\n"
         let plan = ImportPlan.make(rows: try BackupCSV.decode(text, calendar: calendar), existing: [])
         XCTAssertEqual(plan.new.count, 3)
-        XCTAssertEqual(plan.duplicates.count, 1)
+        XCTAssertEqual(plan.repeatedInFile.count, 1, "a row repeated in the file is not \"already in George\"")
+        XCTAssertTrue(plan.duplicates.isEmpty)
+    }
+
+    func testRowRepeatedInFileAndAlreadyStoredCountsAsAlreadyInGeorge() throws {
+        let text = "date,time,pulse\n2026-11-05,07:05,64\n2026-11-05,07:05,64\n"
+        let stored = [EntryRecord(timestamp: date(2026, 11, 5, 7, 5), readings: Readings(pulse: 64))]
+        let plan = ImportPlan.make(rows: try BackupCSV.decode(text, calendar: calendar), existing: stored)
+        XCTAssertTrue(plan.new.isEmpty)
+        XCTAssertEqual(plan.duplicates.count, 2)
+        XCTAssertTrue(plan.repeatedInFile.isEmpty)
     }
 
     func testDeletedEntriesAreNotResurrected() throws {

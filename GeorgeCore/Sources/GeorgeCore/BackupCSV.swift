@@ -310,7 +310,10 @@ private extension ValidationProblem {
 /// same file twice (or a backup on top of live data) never doubles entries.
 public struct ImportPlan: Equatable, Sendable {
     public var new: [EntryRecord] = []
+    /// Already in George (including deleted entries). Skipped.
     public var duplicates: [EntryRecord] = []
+    /// The same entry appears earlier in this file. Skipped; only the first copy is added.
+    public var repeatedInFile: [EntryRecord] = []
     public var invalid: [Invalid] = []
 
     public struct Invalid: Equatable, Sendable, Identifiable {
@@ -324,8 +327,10 @@ public struct ImportPlan: Equatable, Sendable {
     /// `existing` must include soft-deleted entries, so a deleted entry is not resurrected by a re-import.
     public static func make(rows: [BackupCSV.ParsedRow], existing: [EntryRecord]) -> ImportPlan {
         var plan = ImportPlan()
-        var knownIDs = Set(existing.map(\.id))
-        var knownFingerprints = Set(existing.map(fingerprint))
+        let storedIDs = Set(existing.map(\.id))
+        let storedFingerprints = Set(existing.map(fingerprint))
+        var fileIDs = Set<UUID>()
+        var fileFingerprints = Set<String>()
 
         for row in rows {
             switch row.result {
@@ -333,12 +338,14 @@ public struct ImportPlan: Equatable, Sendable {
                 plan.invalid.append(Invalid(line: row.line, reason: reason))
             case .entry(let record, _):
                 let key = fingerprint(record)
-                if knownIDs.contains(record.id) || knownFingerprints.contains(key) {
+                if storedIDs.contains(record.id) || storedFingerprints.contains(key) {
                     plan.duplicates.append(record)
+                } else if fileIDs.contains(record.id) || fileFingerprints.contains(key) {
+                    plan.repeatedInFile.append(record)
                 } else {
                     plan.new.append(record)
-                    knownIDs.insert(record.id)
-                    knownFingerprints.insert(key)
+                    fileIDs.insert(record.id)
+                    fileFingerprints.insert(key)
                 }
             }
         }
