@@ -95,7 +95,10 @@ private struct SavedConfirmation: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Saved").font(.title2.bold())
-                Text(time.formatted(date: .omitted, time: .shortened)).font(.headline)
+                Text(Calendar.current.isDateInToday(time)
+                     ? time.formatted(date: .omitted, time: .shortened)
+                     : time.formatted(date: .abbreviated, time: .shortened))
+                    .font(.headline)
             }
             Spacer(minLength: 0)
         }

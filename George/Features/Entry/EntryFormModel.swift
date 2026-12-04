@@ -51,6 +51,7 @@ final class EntryFormModel: ObservableObject {
 
     struct Saved: Equatable {
         let id: UUID
+        /// The entry's date and time (not the moment Save was tapped).
         let time: Date
     }
 
@@ -167,7 +168,8 @@ final class EntryFormModel: ObservableObject {
         )
         do {
             let id = try store.save(draft, now: now)
-            lastSaved = Saved(id: id, time: now)
+            // The reading's own time, so a backdated entry confirms the date and time it was saved for.
+            lastSaved = Saved(id: id, time: when)
         } catch {
             blockedMessage = "That could not be saved. Please try again.\n\n\(error.localizedDescription)"
         }

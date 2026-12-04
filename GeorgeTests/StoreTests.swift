@@ -286,6 +286,17 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(identity.displayName, "Anna")
     }
 
+    func testSavedConfirmationUsesTheBackdatedTime() throws {
+        let model = EntryFormModel()
+        let yesterdayEvening = Calendar.current.date(byAdding: .hour, value: -30, to: Date())!
+        model.raw = RawReadings(pulse: "64")
+        model.setTimestamp(yesterdayEvening)
+        model.saveTapped(store: store)
+        let saved = try XCTUnwrap(model.lastSaved)
+        XCTAssertEqual(saved.time, yesterdayEvening)
+        XCTAssertEqual(store.record(id: saved.id)?.timestamp, yesterdayEvening)
+    }
+
     func testImportWordingCountsDeletedEntriesSeparately() {
         XCTAssertEqual(ImportScreen.finishedText(live: 95, deleted: 5), "95 entries were added, plus 5 deleted entries kept as deleted.")
         XCTAssertEqual(ImportScreen.finishedText(live: 1, deleted: 0), "1 entry was added.")
