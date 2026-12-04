@@ -24,6 +24,16 @@ final class Identity: ObservableObject {
         cloudUserID = defaults.string(forKey: Self.userIDKey)
     }
 
+    /// Changes the name from Settings. A name is required (DECISIONS.md), so a blank or
+    /// all-space name is refused and the current one is kept. Returns whether it was saved.
+    @discardableResult
+    func setDisplayName(_ name: String) -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        if trimmed != displayName { displayName = trimmed }
+        return true
+    }
+
     func refreshCloudUserID(containerIdentifier: String) async {
         do {
             let recordID = try await CKContainer(identifier: containerIdentifier).userRecordID()

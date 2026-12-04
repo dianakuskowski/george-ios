@@ -10,6 +10,7 @@ struct SettingsScreen: View {
     @State private var patientName = ""
     @State private var birthDate = Date()
     @State private var loadedPatient: PatientInfo?
+    @State private var yourName = ""
     @State private var csvExport: DataFile?
     @State private var exportingCSV = false
     @State private var message: String?
@@ -34,13 +35,21 @@ struct SettingsScreen: View {
             }
 
             Section {
-                TextField("Your name", text: $identity.displayName)
+                TextField("Your name", text: $yourName)
                     .textContentType(.givenName)
                     .accessibilityLabel("Your name")
+                    .submitLabel(.done)
+                    // Saved as she types, but never blank: a name is required.
+                    .onChange(of: yourName) { _, new in identity.setDisplayName(new) }
+                    .onSubmit(restoreYourNameIfBlank)
             } header: {
                 Text("Your name")
             } footer: {
-                Text("Saved with each entry you add or change on this device.")
+                if yourName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("A name is needed. If this is left empty, George keeps \"\(identity.displayName)\".")
+                } else {
+                    Text("Saved with each entry you add or change on this device.")
+                }
             }
 
             Section("Tags") {
@@ -90,11 +99,15 @@ struct SettingsScreen: View {
         .onAppear {
             // Coming back from another tab or a pushed screen must not wipe an unsaved change.
             if !patientChanged { loadPatient() }
+            if yourName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { yourName = identity.displayName }
         }
+        .onDisappear(perform: restoreYourNameIfBlank)
         .onChange(of: store.patient) { _, _ in
             // Pick up a change made on the other device, unless she is midway through editing here.
             if !patientChanged { loadPatient() }
+            if yourName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { yourName = identity.displayName }
         }
+        .onDisappear(perform: restoreYourNameIfBlank)
         .fileExporter(
             isPresented: $exportingCSV,
             document: csvExport,
@@ -121,6 +134,10 @@ struct SettingsScreen: View {
         case .iCloudDriveUnavailable: return "iCloud Drive is off"
         case .failed: return "Could not be saved"
         }
+    }
+
+    private func restoreYourNameIfBlank() {
+        if yourName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { yourName = identity.displayName }
     }
 
     private func loadPatient() {

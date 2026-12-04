@@ -275,6 +275,17 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(Set(all.map(\.id)), [a.id, b.id])
     }
 
+    func testYourNameCannotBeClearedSoEntriesAlwaysHaveAnAuthor() throws {
+        XCTAssertFalse(identity.setDisplayName("   "))
+        XCTAssertFalse(identity.setDisplayName(""))
+        XCTAssertEqual(identity.displayName, "Mary")
+        let id = try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(pulse: 64), tagIDs: [], note: ""))
+        XCTAssertEqual(store.record(id: id)?.createdBy, "Mary")
+
+        XCTAssertTrue(identity.setDisplayName(" Anna "))
+        XCTAssertEqual(identity.displayName, "Anna")
+    }
+
     func testImportWordingCountsDeletedEntriesSeparately() {
         XCTAssertEqual(ImportScreen.finishedText(live: 95, deleted: 5), "95 entries were added, plus 5 deleted entries kept as deleted.")
         XCTAssertEqual(ImportScreen.finishedText(live: 1, deleted: 0), "1 entry was added.")
