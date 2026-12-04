@@ -17,6 +17,7 @@ From launch to Save took under 15 seconds
 
 ## Backed up to iCloud
 After saving a reading, the top of the screen says "Backed up" within a minute or two
+Close George and open it again (the CSV backup is written when George opens)
 Files › iCloud Drive › George has a "George backup" CSV that opens in Numbers
 
 ## Export a PDF
