@@ -165,6 +165,39 @@ public enum BackupCSV {
         return result
     }
 
+    // MARK: Safe replacement
+
+    /// True when a backup file already holds something this device does not: an entry this
+    /// device has never seen, or a newer version of one it has. Replacing such a file would
+    /// throw away the fuller copy, so the automatic backup must leave it alone.
+    ///
+    /// This happens when a device with out-of-date data (opened offline, or before iCloud
+    /// has finished bringing down the other device's changes) reaches the shared monthly file.
+    /// The file stores times to the whole second, so local times are compared at that precision.
+    public static func isSuperseded(existing: [EntryRecord], local: [EntryRecord]) -> Bool {
+        var localModified: [UUID: Date] = [:]
+        for record in local {
+            let seconds = Date(timeIntervalSince1970: record.modifiedAt.timeIntervalSince1970.rounded(.down))
+            localModified[record.id] = max(localModified[record.id] ?? .distantPast, seconds)
+        }
+        for record in existing {
+            guard let mine = localModified[record.id] else { return true }
+            if record.modifiedAt > mine { return true }
+        }
+        return false
+    }
+
+    /// The entries in an existing backup file, for `isSuperseded`. Unreadable rows are skipped;
+    /// an empty file holds nothing. Throws if the file is not a George-style CSV at all.
+    public static func entriesInBackup(_ text: String, calendar: Calendar) throws -> [EntryRecord] {
+        let visible = text.replacingOccurrences(of: "\u{FEFF}", with: "")
+        guard !visible.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        return try decode(text, calendar: calendar).compactMap { row in
+            if case .entry(let record, _) = row.result { return record }
+            return nil
+        }
+    }
+
     // MARK: Pieces
 
     static func joinTags(_ names: [String]) -> String {

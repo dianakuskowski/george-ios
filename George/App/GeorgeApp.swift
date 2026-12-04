@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 @main
@@ -24,6 +25,7 @@ final class AppServices: ObservableObject {
     let store: Store
     let sync: SyncMonitor
     let backup: CSVBackupService
+    private var downloadWatch: AnyCancellable?
 
     /// True while unit tests are running inside the app: use a throwaway in-memory
     /// database and never talk to iCloud.
@@ -40,6 +42,13 @@ final class AppServices: ObservableObject {
         guard !testing else { return }
         store.onLocalChange = { [weak sync] in sync?.noteLocalChange() }
         sync.start()
+        // The CSV backup waits for iCloud's first download on this launch (see backUpIfReady).
+        downloadWatch = sync.$initialDownloadFinished
+            .removeDuplicates()
+            .filter { $0 }
+            .sink { [weak self] _ in
+                Task { @MainActor in await self?.backUpIfReady() }
+            }
     }
 
     /// Runs each time the app comes to the front.
@@ -47,6 +56,15 @@ final class AppServices: ObservableObject {
         guard !Self.isRunningTests else { return }
         await sync.refreshAccount()
         await identity.refreshCloudUserID(containerIdentifier: PersistenceController.cloudContainerIdentifier)
+        store.reload()
+        await backUpIfReady()
+    }
+
+    /// The monthly CSV file is shared by every device, so it is only refreshed once iCloud has
+    /// had its chance to bring this device up to date. The backup service also refuses to
+    /// replace a file that holds anything this device lacks (offline, or a slow download).
+    private func backUpIfReady() async {
+        guard sync.initialDownloadFinished else { return }
         store.reload()
         await backup.runIfDue(records: store.allRecords())
     }

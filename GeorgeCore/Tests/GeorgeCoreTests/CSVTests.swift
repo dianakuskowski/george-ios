@@ -204,4 +204,46 @@ final class CSVTests: XCTestCase {
         XCTAssertEqual(ImportPlan.fingerprint(a), ImportPlan.fingerprint(b))
         XCTAssertNotEqual(ImportPlan.fingerprint(a), ImportPlan.fingerprint(c))
     }
+
+    // MARK: Automatic backup must not replace a fuller file
+
+    func testBackupFileFromAnUpToDateDeviceIsNotSuperseded() throws {
+        let local = sample()
+        let inFile = try BackupCSV.entriesInBackup("\u{FEFF}" + BackupCSV.encode(local, calendar: calendar), calendar: calendar)
+        XCTAssertFalse(BackupCSV.isSuperseded(existing: inFile, local: local))
+        // A file with fewer entries than this device (it was written before the latest reading) may be replaced.
+        XCTAssertFalse(BackupCSV.isSuperseded(existing: Array(inFile.dropLast()), local: local))
+        XCTAssertFalse(BackupCSV.isSuperseded(existing: [], local: local))
+    }
+
+    func testBackupFileWithAnEntryThisDeviceLacksIsSuperseded() throws {
+        let other = sample()
+        let staleDevice = Array(other.dropLast())
+        let inFile = try BackupCSV.entriesInBackup(BackupCSV.encode(other, calendar: calendar), calendar: calendar)
+        XCTAssertTrue(BackupCSV.isSuperseded(existing: inFile, local: staleDevice))
+    }
+
+    func testBackupFileWithANewerEditOrDeleteIsSuperseded() throws {
+        let local = sample()
+        var other = local
+        other[0].deletedAt = date(2026, 12, 1, 9)
+        other[0].modifiedAt = date(2026, 12, 1, 9)
+        let inFile = try BackupCSV.entriesInBackup(BackupCSV.encode(other, calendar: calendar), calendar: calendar)
+        XCTAssertTrue(BackupCSV.isSuperseded(existing: inFile, local: local))
+        // The device that made the change is not held back by its own older file.
+        XCTAssertFalse(BackupCSV.isSuperseded(existing: try BackupCSV.entriesInBackup(BackupCSV.encode(local, calendar: calendar), calendar: calendar), local: other))
+    }
+
+    func testSubSecondLocalTimesMatchTheFile() throws {
+        var local = sample()
+        local[0].modifiedAt = local[0].modifiedAt.addingTimeInterval(0.75)
+        let inFile = try BackupCSV.entriesInBackup(BackupCSV.encode(local, calendar: calendar), calendar: calendar)
+        XCTAssertFalse(BackupCSV.isSuperseded(existing: inFile, local: local))
+    }
+
+    func testEmptyBackupFileHoldsNothing() throws {
+        XCTAssertEqual(try BackupCSV.entriesInBackup("", calendar: calendar), [])
+        XCTAssertEqual(try BackupCSV.entriesInBackup("\u{FEFF}", calendar: calendar), [])
+        XCTAssertThrowsError(try BackupCSV.entriesInBackup("hello,world\n1,2\n", calendar: calendar))
+    }
 }
