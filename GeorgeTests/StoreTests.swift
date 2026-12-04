@@ -1,0 +1,289 @@
+import CloudKit
+import CoreData
+import GeorgeCore
+import XCTest
+@testable import George
+
+@MainActor
+final class StoreTests: XCTestCase {
+    private var defaults: UserDefaults!
+    private var identity: Identity!
+    private var store: Store!
+    private var suiteName = ""
+
+    override func setUp() async throws {
+        suiteName = "GeorgeTests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        identity = Identity(defaults: defaults)
+        identity.displayName = "Mary"
+        store = Store(persistence: PersistenceController(inMemory: true), identity: identity, defaults: defaults)
+        try store.savePatient(name: "George Example", dateOfBirth: DateOfBirth(year: 1948, month: 3, day: 9))
+        store.seedPresetTagsIfNeeded()
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    private func tagID(_ name: String) throws -> UUID {
+        try XCTUnwrap(store.tags.first { $0.name == name }?.id)
+    }
+
+    private let noon = Date(timeIntervalSince1970: 1_793_890_800) // an arbitrary fixed instant
+
+    // MARK: Schema rules CloudKit depends on
+
+    func testModelObeysCloudKitRules() {
+        for entity in Schema.model.entities {
+            XCTAssertTrue(entity.uniquenessConstraints.isEmpty, "\(entity.name ?? "") has a unique constraint")
+            for attribute in entity.attributesByName.values {
+                XCTAssertTrue(attribute.isOptional || attribute.defaultValue != nil, "\(attribute.name) must be optional or defaulted")
+            }
+            for relationship in entity.relationshipsByName.values {
+                XCTAssertTrue(relationship.isOptional, "\(relationship.name) must be optional")
+                XCTAssertNotNil(relationship.inverseRelationship, "\(relationship.name) needs an inverse")
+                XCTAssertNotEqual(relationship.deleteRule, .denyDeleteRule)
+                XCTAssertFalse(relationship.isOrdered)
+            }
+        }
+    }
+
+    /// A tripwire: if this fails, the schema changed. Confirm the change is additive
+    /// (see the header of Schema.swift), redeploy the CloudKit schema, then update the list.
+    func testSchemaHasNotChangedByAccident() {
+        var names: [String] = []
+        for entity in Schema.model.entities {
+            for property in entity.properties {
+                let encrypted = (property as? NSAttributeDescription)?.allowsCloudEncryption == true
+                names.append("\(entity.name ?? "").\(property.name)\(encrypted ? "*" : "")")
+            }
+        }
+        XCTAssertEqual(names.sorted(), [
+            "Entry.createdAt", "Entry.createdByName*", "Entry.createdByUserID", "Entry.deletedAt", "Entry.id",
+            "Entry.lastEditedByName*", "Entry.lastEditedByUserID", "Entry.measurements", "Entry.modifiedAt",
+            "Entry.note*", "Entry.patient", "Entry.timestamp*",
+            "Measurement.createdAt", "Measurement.entry", "Measurement.id", "Measurement.kind",
+            "Measurement.secondaryValue*", "Measurement.tags", "Measurement.value*",
+            "Patient.createdAt", "Patient.dateOfBirth*", "Patient.entries", "Patient.id", "Patient.name*", "Patient.tags",
+            "Tag.createdAt", "Tag.id", "Tag.isHidden", "Tag.isPreset", "Tag.measurements", "Tag.name*", "Tag.patient", "Tag.sortOrder"
+        ])
+    }
+
+    // MARK: Entries
+
+    func testSaveAnySubsetAndReadBack() throws {
+        let id = try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(weight: 182.4), tagIDs: [], note: " after walk "))
+        let record = try XCTUnwrap(store.record(id: id))
+        XCTAssertEqual(record.readings, Readings(weight: 182.4))
+        XCTAssertEqual(record.note, "after walk")
+        XCTAssertEqual(record.timestamp, noon)
+        XCTAssertEqual(record.createdBy, "Mary")
+        XCTAssertEqual(record.lastEditedBy, "Mary")
+        XCTAssertEqual(store.entries.count, 1)
+    }
+
+    func testTagsAreStoredOnEachMeasurement() throws {
+        let tags: Set<UUID> = [try tagID("Morning"), try tagID("Fasting")]
+        let readings = Readings(bloodPressure: BloodPressure(systolic: 128, diastolic: 76), glucose: 104)
+        let id = try store.save(EntryDraft(id: nil, timestamp: noon, readings: readings, tagIDs: tags, note: ""))
+        let record = try XCTUnwrap(store.record(id: id))
+        XCTAssertEqual(record.tags[.bloodPressure], ["Fasting", "Morning"])
+        XCTAssertEqual(record.tags[.glucose], ["Fasting", "Morning"])
+        XCTAssertNil(record.tags[.pulse])
+        XCTAssertEqual(store.tagIDs(forEntry: id), tags)
+    }
+
+    func testEditChangesEveryFieldIncludingTimeAndRecordsEditor() throws {
+        let id = try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(pulse: 64, weight: 182), tagIDs: [], note: ""))
+        identity.displayName = "Anna"
+        let later = noon.addingTimeInterval(-86_400)
+        let edited = Readings(bloodPressure: BloodPressure(systolic: 130, diastolic: 80), pulse: 66)
+        try store.save(EntryDraft(id: id, timestamp: later, readings: edited, tagIDs: [try tagID("Evening")], note: "fixed"))
+
+        let record = try XCTUnwrap(store.record(id: id))
+        XCTAssertEqual(record.readings, edited, "weight was cleared, BP added, pulse changed")
+        XCTAssertEqual(record.timestamp, later)
+        XCTAssertEqual(record.note, "fixed")
+        XCTAssertEqual(record.tags[.pulse], ["Evening"])
+        XCTAssertEqual(record.createdBy, "Mary")
+        XCTAssertEqual(record.lastEditedBy, "Anna")
+        XCTAssertEqual(store.entries.count, 1, "editing must not create a second entry")
+    }
+
+    func testSeveralEntriesOnOneDay() throws {
+        try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(pulse: 64), tagIDs: [], note: ""))
+        try store.save(EntryDraft(id: nil, timestamp: noon.addingTimeInterval(3600), readings: Readings(pulse: 70), tagIDs: [], note: ""))
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        XCTAssertEqual(store.entries(onSameDayAs: noon, calendar: utc).count, 2)
+        XCTAssertEqual(store.entries.first?.readings.pulse, 70, "newest first")
+    }
+
+    // MARK: Soft delete
+
+    func testDeleteIsSoftAndRestorable() throws {
+        let id = try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(pulse: 64), tagIDs: [], note: ""))
+        try store.softDelete(id: id)
+        XCTAssertTrue(store.entries.isEmpty)
+        XCTAssertEqual(store.recentlyDeleted.map(\.id), [id])
+        XCTAssertEqual(store.allRecords().count, 1, "the entry is still in the database")
+
+        try store.restore(id: id)
+        XCTAssertEqual(store.entries.map(\.id), [id])
+        XCTAssertTrue(store.recentlyDeleted.isEmpty)
+    }
+
+    func testAfterThirtyDaysDeletedEntriesAreHiddenButNeverErased() throws {
+        let id = try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(pulse: 64), tagIDs: [], note: ""))
+        let deletedAt = Date()
+        try store.softDelete(id: id, now: deletedAt)
+        store.reload(now: deletedAt.addingTimeInterval(31 * 86_400))
+        XCTAssertTrue(store.recentlyDeleted.isEmpty)
+        XCTAssertTrue(store.entries.isEmpty)
+        let kept = try XCTUnwrap(store.allRecords().first)
+        XCTAssertEqual(kept.id, id)
+        XCTAssertNotNil(kept.deletedAt)
+    }
+
+    // MARK: Tags
+
+    func testPresetsAreSeededOnce() {
+        XCTAssertEqual(store.tags.map(\.name), PresetTags.names)
+        store.seedPresetTagsIfNeeded()
+        XCTAssertEqual(store.tags.count, PresetTags.names.count)
+    }
+
+    func testRenamingATagUpdatesPastEntries() throws {
+        let morning = try tagID("Morning")
+        let id = try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(pulse: 64), tagIDs: [morning], note: ""))
+        try store.renameTag(id: morning, to: "On waking")
+        XCTAssertEqual(store.record(id: id)?.tags[.pulse], ["On waking"])
+        XCTAssertThrowsError(try store.renameTag(id: morning, to: "fasting"), "names must stay unique")
+    }
+
+    func testHidingATagKeepsItOnPastEntries() throws {
+        let morning = try tagID("Morning")
+        let id = try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(pulse: 64), tagIDs: [morning], note: ""))
+        try store.setTagHidden(id: morning, hidden: true)
+        XCTAssertFalse(store.visibleTags.contains { $0.id == morning })
+        XCTAssertEqual(store.record(id: id)?.tags[.pulse], ["Morning"])
+        // Adding a tag with the same name brings the hidden one back instead of making a twin.
+        XCTAssertEqual(try store.addTag(named: "morning"), morning)
+        XCTAssertTrue(store.visibleTags.contains { $0.id == morning })
+    }
+
+    // MARK: CSV through the database
+
+    func testExportThenReimportAddsNothing() throws {
+        let tags: Set<UUID> = [try tagID("Morning")]
+        try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(bloodPressure: BloodPressure(systolic: 128, diastolic: 76)), tagIDs: tags, note: "a, b"))
+        let deleted = try store.save(EntryDraft(id: nil, timestamp: noon.addingTimeInterval(60), readings: Readings(glucose: 104), tagIDs: [], note: ""))
+        try store.softDelete(id: deleted)
+
+        let csv = BackupCSV.encode(store.allRecords(), calendar: .current)
+        let plan = ImportPlan.make(rows: try BackupCSV.decode(csv, calendar: .current), existing: store.allRecords())
+        XCTAssertTrue(plan.new.isEmpty)
+        XCTAssertEqual(plan.duplicates.count, 2)
+    }
+
+    func testRestoreFromCSVIntoAnEmptyDatabase() throws {
+        let tags: Set<UUID> = [try tagID("Morning")]
+        try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(bloodPressure: BloodPressure(systolic: 128, diastolic: 76), weight: 182.4), tagIDs: tags, note: "line one\nline two"))
+        try store.save(EntryDraft(id: nil, timestamp: noon.addingTimeInterval(86_400), readings: Readings(glucose: 104), tagIDs: [], note: ""))
+        let original = store.allRecords().sorted { $0.timestamp < $1.timestamp }
+        let csv = BackupCSV.encode(original, calendar: .current)
+
+        // A brand-new, empty database: the "recover without iCloud" path.
+        let fresh = Store(persistence: PersistenceController(inMemory: true), identity: identity, defaults: defaults)
+        let plan = ImportPlan.make(rows: try BackupCSV.decode(csv, calendar: .current), existing: fresh.allRecords())
+        XCTAssertEqual(plan.new.count, 2)
+        try fresh.importRecords(plan.new)
+
+        let restored = fresh.allRecords().sorted { $0.timestamp < $1.timestamp }
+        XCTAssertEqual(restored.map(\.id), original.map(\.id))
+        XCTAssertEqual(restored.map(\.readings), original.map(\.readings))
+        XCTAssertEqual(restored.map(\.note), original.map(\.note))
+        XCTAssertEqual(restored.map(\.tags), original.map(\.tags))
+        XCTAssertEqual(restored.map(\.timestamp), original.map(\.timestamp))
+
+        // Importing the same file again changes nothing.
+        let again = ImportPlan.make(rows: try BackupCSV.decode(csv, calendar: .current), existing: fresh.allRecords())
+        XCTAssertTrue(again.new.isEmpty)
+    }
+
+    // MARK: Two devices set up before syncing
+
+    func testDuplicateTagsMerge() throws {
+        let morning = try tagID("Morning")
+        // Simulate the other device's copy of "Morning" arriving by sync: same name, different object.
+        let twin = try store.addTag(named: "Temporary")
+        let id = try store.save(EntryDraft(id: nil, timestamp: noon, readings: Readings(pulse: 64), tagIDs: [twin], note: ""))
+        try writeTagName("Morning", forTag: twin)
+
+        store.mergeDuplicates()
+        XCTAssertEqual(store.tags.filter { $0.name == "Morning" }.count, 1)
+        XCTAssertEqual(store.tags.first { $0.name == "Morning" }?.id, morning, "the older tag wins")
+        XCTAssertEqual(store.record(id: id)?.tags[.pulse], ["Morning"], "the entry keeps its tag")
+    }
+
+    /// Writes straight to the database, the way a sync merge does, skipping the store's uniqueness check.
+    private func writeTagName(_ name: String, forTag id: UUID) throws {
+        let request = NSFetchRequest<CDTag>(entityName: Schema.EntityName.tag)
+        request.predicate = NSPredicate(format: "id == %@", id as CVarArg)
+        let tag = try XCTUnwrap(try store.context.fetch(request).first)
+        tag.name = name
+        try store.context.save()
+    }
+}
+
+final class SyncStatusTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 2_000_000)
+
+    private func status(
+        account: CKAccountStatus = .available, online: Bool = true, exporting: Bool = false,
+        problem: SyncMonitor.Problem? = nil, changed: TimeInterval? = nil, exported: TimeInterval? = nil
+    ) -> SyncMonitor.Status {
+        SyncMonitor.evaluate(
+            account: account, isOnline: online, exportInProgress: exporting, lastExportProblem: problem,
+            lastLocalChange: changed.map { now.addingTimeInterval($0) },
+            lastSuccessfulExport: exported.map { now.addingTimeInterval($0) },
+            now: now, grace: 90
+        )
+    }
+
+    func testBackedUpOnlyWhenUploadIsNewerThanLastSave() {
+        XCTAssertEqual(status(changed: -600, exported: -500), .backedUp)
+        XCTAssertEqual(status(changed: -10, exported: -500), .backingUp)
+        XCTAssertEqual(status(changed: -600, exported: -900), .notBackedUp(.failing))
+        XCTAssertEqual(status(exporting: true, changed: -600, exported: -900), .backingUp)
+        XCTAssertEqual(status(), .backedUp, "nothing saved yet means nothing is waiting")
+    }
+
+    func testAccountProblemsAlwaysWin() {
+        XCTAssertEqual(status(account: .noAccount, changed: -600, exported: -500), .notBackedUp(.signedOut))
+        XCTAssertEqual(status(account: .restricted), .notBackedUp(.restricted))
+        XCTAssertEqual(status(account: .temporarilyUnavailable), .notBackedUp(.accountUnavailable))
+        XCTAssertEqual(status(account: .couldNotDetermine), .checking)
+        XCTAssertEqual(status(account: .couldNotDetermine, online: false), .notBackedUp(.offline))
+    }
+
+    func testStorageFullAndOffline() {
+        XCTAssertEqual(status(problem: .storageFull, changed: -600, exported: -500), .notBackedUp(.storageFull))
+        XCTAssertEqual(status(online: false, changed: -10, exported: -500), .notBackedUp(.offline))
+        XCTAssertEqual(status(online: false, changed: -600, exported: -500), .backedUp)
+    }
+
+    func testStorageFullIsFoundInsidePartialFailure() {
+        let quota = NSError(domain: CKErrorDomain, code: CKError.Code.quotaExceeded.rawValue)
+        let partial = NSError(domain: CKErrorDomain, code: CKError.Code.partialFailure.rawValue,
+                              userInfo: [CKPartialErrorsByItemIDKey: ["a" as AnyHashable: quota as Error]])
+        XCTAssertEqual(SyncMonitor.problem(from: quota), .storageFull)
+        XCTAssertEqual(SyncMonitor.problem(from: partial), .storageFull)
+        XCTAssertNil(SyncMonitor.problem(from: nil))
+    }
+
+    func testStatusWording() {
+        XCTAssertEqual(SyncMonitor.Status.backedUp.headline, "Backed up")
+        XCTAssertEqual(SyncMonitor.Status.notBackedUp(.storageFull).headline, "Not backed up - check iCloud")
+    }
+}
