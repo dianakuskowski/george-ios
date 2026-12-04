@@ -26,6 +26,12 @@ struct EntryScreen: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
+                // Shown just above Save, where it is always on screen and never covers the backup status.
+                if let savedAt {
+                    SavedConfirmation(time: savedAt)
+                        .allowsHitTesting(false)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
                 if KeyboardControls.isShown(focus: focus, noteFocused: noteFocused) {
                     KeyboardControls(layout: layout, focus: $focus, noteFocus: $noteFocused)
                 }
@@ -43,13 +49,6 @@ struct EntryScreen: View {
             .padding(.vertical, 8)
             .readableWidth()
             .background(.bar)
-        }
-        .overlay(alignment: .top) {
-            if let savedAt {
-                SavedConfirmation(time: savedAt)
-                    .padding()
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -113,7 +112,6 @@ private struct SavedConfirmation: View {
         .padding(16)
         .frame(maxWidth: 700)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(red: 0.05, green: 0.45, blue: 0.2)))
-        .shadow(radius: 6)
         .accessibilityElement(children: .combine)
     }
 }
