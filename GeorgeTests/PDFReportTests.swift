@@ -94,9 +94,11 @@ final class PDFReportTests: XCTestCase {
     func testRowsNeverRunOffThePage() throws {
         let content = try makeContent(entries: 90) { $0 % 4 == 0 ? String(repeating: "wrapping words ", count: 12) : "" }
         let layout = PDFReportRenderer.layout(for: content)
-        let limit = PDFReportRenderer.pageSize.height - PDFReportRenderer.margin * 2
+        // The real limit: rows start below the page header and the column titles.
+        let limit = PDFReportRenderer.bodyAvailableHeight
+        XCTAssertLessThan(limit, PDFReportRenderer.pageSize.height - PDFReportRenderer.margin * 2 - 46)
         for page in layout.pages {
-            XCTAssertLessThan(page.map { layout.rowHeights[$0] }.reduce(0, +), limit)
+            XCTAssertLessThanOrEqual(page.map { layout.rowHeights[$0] }.reduce(0, +), limit)
         }
     }
 

@@ -47,10 +47,13 @@ enum PDFReportRenderer {
 
     // MARK: Layout
 
+    /// Room for table rows on each page: below the page header and the column titles, above the bottom margin.
+    static var bodyAvailableHeight: CGFloat {
+        (pageSize.height - margin) - (margin + headerHeight + tableHeaderHeight())
+    }
+
     static func layout(for content: ReportContent) -> Layout {
-        let bodyTop = margin + headerHeight + tableHeaderHeight()
-        let bodyBottom = pageSize.height - margin
-        let available = bodyBottom - bodyTop
+        let available = bodyAvailableHeight
 
         // A single enormous note may not be taller than a page; it is clipped rather than lost from the table.
         let heights = content.rows.map { min(rowHeight($0.cells, font: bodyFont), available) }
