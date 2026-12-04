@@ -307,6 +307,26 @@ final class SyncStatusTests: XCTestCase {
         XCTAssertEqual(status(account: .couldNotDetermine, online: false), .notBackedUp(.offline))
     }
 
+    /// A save made while an upload is already running is not in that upload.
+    func testSaveDuringAnUploadIsNotBackedUpByThatUpload() {
+        // Upload started 20 s ago and finished 5 s ago; the save happened 10 s ago, in between.
+        XCTAssertNotEqual(status(changed: -10, exported: -20), .backedUp)
+        XCTAssertEqual(status(changed: -10, exported: -20), .backingUp)
+        XCTAssertEqual(status(online: false, changed: -10, exported: -20), .notBackedUp(.offline))
+        XCTAssertEqual(status(problem: .failing, changed: -10, exported: -20), .notBackedUp(.failing))
+    }
+
+    @MainActor
+    func testSuccessfulUploadIsRecordedByItsStartTime() async {
+        let suite = "SyncStatusTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let monitor = SyncMonitor(containerIdentifier: "iCloud.example.test", defaults: defaults)
+        let started = now.addingTimeInterval(-20)
+        monitor.handle(type: .export, started: started, finished: now.addingTimeInterval(-5), succeeded: true, error: nil)
+        XCTAssertEqual(defaults.double(forKey: "sync.lastSuccessfulExport"), started.timeIntervalSince1970)
+    }
+
     func testStorageFullAndOffline() {
         XCTAssertEqual(status(problem: .storageFull, changed: -600, exported: -500), .notBackedUp(.storageFull))
         XCTAssertEqual(status(online: false, changed: -10, exported: -500), .notBackedUp(.offline))

@@ -8,8 +8,8 @@ import os
 ///
 /// Apple provides no "everything has been uploaded" signal for NSPersistentCloudKitContainer,
 /// only the result of each individual export. So this compares two times: when something was
-/// last saved on this device, and when an upload last finished successfully. If the upload is
-/// newer, the data is backed up. Both times survive app restarts.
+/// last saved on this device, and when the last successful upload started. If that upload
+/// started after the save, the data is backed up. Both times survive app restarts.
 @MainActor
 final class SyncMonitor: ObservableObject {
     enum Problem: Equatable {
@@ -64,10 +64,13 @@ final class SyncMonitor: ObservableObject {
             guard let event = notification.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
                     as? NSPersistentCloudKitContainer.Event else { return }
             let type = event.type
+            let started = event.startDate
             let finished = event.endDate
             let succeeded = event.succeeded
             let error = event.error
-            MainActor.assumeIsolated { self?.handle(type: type, finished: finished, succeeded: succeeded, error: error) }
+            MainActor.assumeIsolated {
+                self?.handle(type: type, started: started, finished: finished, succeeded: succeeded, error: error)
+            }
         })
         observers.append(center.addObserver(forName: .CKAccountChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in await self?.refreshAccount() }
@@ -111,7 +114,8 @@ final class SyncMonitor: ObservableObject {
         }
     }
 
-    private func handle(type: NSPersistentCloudKitContainer.EventType, finished: Date?, succeeded: Bool, error: Error?) {
+    /// Internal, not private, so tests can feed it events.
+    func handle(type: NSPersistentCloudKitContainer.EventType, started: Date, finished: Date?, succeeded: Bool, error: Error?) {
         // Event kinds and outcomes only. Never log record contents.
         switch type {
         case .setup:
@@ -123,7 +127,9 @@ final class SyncMonitor: ObservableObject {
                 exportInProgress = false
                 if succeeded {
                     lastExportProblem = nil
-                    defaults.set(finished.timeIntervalSince1970, forKey: Self.lastExportKey)
+                    // An upload carries only what was saved before it STARTED. Something saved while it
+                    // was running goes in a follow-up upload, so it must not count as backed up yet.
+                    defaults.set(started.timeIntervalSince1970, forKey: Self.lastExportKey)
                 } else {
                     lastExportProblem = Self.problem(from: error) ?? .failing
                     Self.log.error("An iCloud upload did not finish.")
