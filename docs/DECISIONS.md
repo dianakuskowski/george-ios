@@ -54,7 +54,28 @@ Confidence: **Doc** = Apple states it; **Inf** = inferred; **NV** = not verified
 - **Team and IDs**, the owner's usual pattern: team `QZZQ22JF3J`, bundle `com.dianakuskowski.George`, tests `com.dianakuskowski.George.tests`, iCloud container `iCloud.com.dianakuskowski.George` (Info.plist twice, entitlements twice, and the code's fallback in `PersistenceController`).
 - **First compile and test run** on the owner's Mac (Xcode, iOS 27.2 simulator): one fix (`SyncMonitor`'s two pure helpers made `nonisolated`); all 71 tests pass.
 
+## Pre-TestFlight review fixes (4 December 2026)
+
+Each follows the brief or a decision above; none changes the schema. Status **Assumed** where it settles a detail.
+
+- **CSV backup never replaces a fuller file.** Every device writes the same monthly file name. The automatic backup now waits for this launch's first iCloud download, then reads the existing file: if it holds an entry this device lacks, or a newer version of one (including a delete), the file is left alone and the backup is tried again on the next open. A file not yet downloaded to this device, or one that is not a George backup, is also left alone. File name unchanged. (Assumed)
+- **Import, same entry ID.** Skipped even when the entry arrives from iCloud while the preview is open; the plan is re-checked just before adding.
+- **Import preview wording.** Deleted rows in a backup are shown on their own line ("added as deleted") and in the result; a row repeated inside the file is "Repeated in this file", not "Already in George".
+- **Tag merge.** The oldest copy wins outright, including whether it is hidden (the code had un-hidden it when a new device's copy was visible).
+- **Entries without a patient** (possible after two-device setup) are linked back to the patient by the merge, deleted ones included.
+- **"Backed up".** A successful upload counts only for saves made before it started (Apple: an upload carries what was saved before it began).
+- **Note limit on edit.** 500 characters applies to new typing. An existing longer note (from CSV import) is kept whole when the entry is edited. (Assumed)
+- **Tags on edit.** If the tags are not touched in an edit, each reading keeps its own tags; if they are changed, the chosen tags go on every reading (phase 1 rule). (Assumed)
+- **PDF.** A note taller than a page continues on the next page: the first part ends "(continues on next page)", later parts repeat date and time and start "(continued)". Date column widened (13.5% to 15.5% of the width, from the Note column) so dates fit on one line. (Assumed)
+- **Setup.** If the date of birth was left at the picker's starting date (Jan 1, 1950), setup asks "Is this the date of birth?" instead of refusing.
+- **Your name** in Settings cannot be left blank; the previous name comes back.
+- **"Did you mean?" wording** is about the typing: "Glucose is 450 mg/dL. Please check this was typed correctly." Several warnings are one line each.
+
 ## Open
 
 - All device tests in the README checklist, including reinstall and new-device restore.
 - Phase 2: not started; build only when the owner says so.
+- **Owner questions from the pre-TestFlight review:**
+  - Should CSV import hold notes to 500 characters (or warn in the preview)? Today it keeps them at any length.
+  - When an entry whose readings carry different tags (from a CSV) is edited and the tags ARE changed, the chosen tags go on every reading. Is that right?
+  - If an entry is imported from a CSV and later the same entry ID also arrives from iCloud, two copies exist; there is no merge for entries. Add one (keep the newer edit)?
