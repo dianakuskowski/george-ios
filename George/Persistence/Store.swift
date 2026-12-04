@@ -419,6 +419,14 @@ final class Store: ObservableObject {
                 tag.patient = patient
                 changed = true
             }
+            // Includes deleted entries: every entry belongs to the patient (BRIEF.md). An entry can lose its
+            // patient when it arrives after the other device's duplicate patient was merged away.
+            let orphans = NSFetchRequest<CDEntry>(entityName: Schema.EntityName.entry)
+            orphans.predicate = NSPredicate(format: "patient == nil")
+            for entry in (try? context.fetch(orphans)) ?? [] {
+                entry.patient = patient
+                changed = true
+            }
         }
 
         if changed { try? commit() }

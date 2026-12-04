@@ -294,6 +294,19 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(matches.count, 1)
         XCTAssertEqual(matches.first?.isHidden, true, "the oldest copy wins, so it stays hidden")
     }
+
+    func testEntriesWithoutAPatientAreLinkedToThePatient() throws {
+        let entry = try insertArrivedEntry(id: UUID(), timestamp: noon, pulse: 64, patient: false)
+        let deleted = try insertArrivedEntry(id: UUID(), timestamp: noon, pulse: 70, patient: false)
+        deleted.deletedAt = noon
+        try store.context.save()
+        XCTAssertNil(entry.patient)
+
+        store.mergeDuplicates()
+        XCTAssertNotNil(entry.patient)
+        XCTAssertNotNil(deleted.patient, "deleted entries are linked too")
+        XCTAssertEqual(entry.patient?.id, Store.primaryPatientID)
+    }
 }
 
 final class SyncStatusTests: XCTestCase {
