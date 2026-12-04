@@ -274,6 +274,26 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(all.count, 2, "no second copy of the entry that arrived")
         XCTAssertEqual(Set(all.map(\.id)), [a.id, b.id])
     }
+
+    func testHiddenPresetStaysHiddenWhenANewDevicesCopyIsMerged() throws {
+        let evening = try tagID("Evening")
+        try store.setTagHidden(id: evening, hidden: true)
+
+        // A new device made its own visible "Evening" preset (same fixed id, newer) before iCloud's arrived.
+        let copy = NSEntityDescription.insertNewObject(forEntityName: Schema.EntityName.tag, into: store.context) as! CDTag
+        copy.id = evening
+        copy.name = "Evening"
+        copy.isPreset = true
+        copy.isHidden = false
+        copy.sortOrder = 4
+        copy.createdAt = Date().addingTimeInterval(3600)
+        try store.context.save()
+
+        store.mergeDuplicates()
+        let matches = store.tags.filter { $0.id == evening }
+        XCTAssertEqual(matches.count, 1)
+        XCTAssertEqual(matches.first?.isHidden, true, "the oldest copy wins, so it stays hidden")
+    }
 }
 
 final class SyncStatusTests: XCTestCase {

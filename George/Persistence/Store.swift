@@ -404,8 +404,8 @@ final class Store: ObservableObject {
                     set.remove(tag)
                     set.add(keep)
                 }
-                // Stay hidden only if she hid it everywhere.
-                keep.isHidden = keep.isHidden && tag.isHidden
+                // The oldest copy wins outright (DECISIONS.md), including whether it is hidden: a fresh
+                // preset made on a new device must not bring back a tag that was hidden.
                 context.delete(tag)
                 changed = true
             } else {
