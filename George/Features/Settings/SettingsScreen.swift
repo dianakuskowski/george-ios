@@ -87,7 +87,10 @@ struct SettingsScreen: View {
             }
         }
         .navigationTitle("Settings")
-        .onAppear(perform: loadPatient)
+        .onAppear {
+            // Coming back from another tab or a pushed screen must not wipe an unsaved change.
+            if !patientChanged { loadPatient() }
+        }
         .onChange(of: store.patient) { _, _ in
             // Pick up a change made on the other device, unless she is midway through editing here.
             if !patientChanged { loadPatient() }
