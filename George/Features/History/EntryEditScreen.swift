@@ -27,6 +27,7 @@ private struct EntryEditForm: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model: EntryFormModel
     @FocusState private var focus: ReadingField?
+    @FocusState private var noteFocused: Bool
     @State private var confirmingDelete = false
     @State private var errorMessage: String?
 
@@ -45,7 +46,7 @@ private struct EntryEditForm: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                EntryFormView(model: model, layout: layout, tags: offeredTags, focus: $focus)
+                EntryFormView(model: model, layout: layout, tags: offeredTags, focus: $focus, noteFocus: $noteFocused)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(audit("Created", by: record.createdBy, at: record.createdAt))
@@ -67,6 +68,15 @@ private struct EntryEditForm: View {
             .readableWidth()
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            if KeyboardControls.isShown(focus: focus, noteFocused: noteFocused) {
+                KeyboardControls(layout: layout, focus: $focus, noteFocus: $noteFocused)
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .readableWidth()
+                    .background(.bar)
+            }
+        }
         .navigationTitle("Edit entry")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

@@ -9,6 +9,8 @@ struct EntryFormView: View {
     /// Tags offered as chips.
     let tags: [TagInfo]
     var focus: FocusState<ReadingField?>.Binding
+    /// The note box's keyboard, tracked separately so "Done" can close it too.
+    var noteFocus: FocusState<Bool>.Binding
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -40,6 +42,7 @@ struct EntryFormView: View {
                     .font(.title3)
                     .padding(12)
                     .background(fieldBackground)
+                    .focused(noteFocus)
                     .onChange(of: model.note) { _, new in
                         if new.count > EntryFormModel.noteLimit { model.note = String(new.prefix(EntryFormModel.noteLimit)) }
                     }
@@ -63,17 +66,8 @@ struct EntryFormView: View {
                 }
             }
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                if let current = focus.wrappedValue, let next = layout.field(after: current) {
-                    Button("Next") { focus.wrappedValue = next }
-                        .font(.headline)
-                }
-                Button("Done") { focus.wrappedValue = nil }
-                    .font(.headline)
-            }
-        }
+        // No system keyboard toolbar: on iOS 27 it floats over the Save button and the next box.
+        // Next and Done are drawn by each screen in its own bottom bar instead (`KeyboardControls`).
     }
 
     // MARK: Pieces
@@ -158,6 +152,40 @@ struct EntryFormView: View {
                 Task { @MainActor in focus.wrappedValue = next }
             }
         )
+    }
+}
+
+/// "Next" and "Done" for the keyboard, shown in the screen's own bottom bar while a box is being typed in.
+/// The order comes from `EntryFormLayout`.
+struct KeyboardControls: View {
+    let layout: EntryFormLayout
+    var focus: FocusState<ReadingField?>.Binding
+    var noteFocus: FocusState<Bool>.Binding
+
+    static func isShown(focus: ReadingField?, noteFocused: Bool) -> Bool {
+        focus != nil || noteFocused
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Spacer(minLength: 0)
+            if let current = focus.wrappedValue, let next = layout.field(after: current) {
+                Button {
+                    focus.wrappedValue = next
+                } label: {
+                    Text("Next").frame(minWidth: 72, minHeight: 36)
+                }
+            }
+            Button {
+                focus.wrappedValue = nil
+                noteFocus.wrappedValue = false
+            } label: {
+                Text("Done").frame(minWidth: 72, minHeight: 36)
+            }
+            .accessibilityHint("Closes the keyboard")
+        }
+        .font(.headline)
+        .buttonStyle(.bordered)
     }
 }
 
