@@ -25,10 +25,10 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>GeorgeCloudContainer</key>
-	<string>iCloud.com.example.George</string>
+	<string>iCloud.com.dianakuskowski.George</string>
 	<key>NSUbiquitousContainers</key>
 	<dict>
-		<key>iCloud.com.example.George</key>
+		<key>iCloud.com.dianakuskowski.George</key>
 		<dict>
 			<key>NSUbiquitousContainerIsDocumentScopePublic</key>
 			<true/>

@@ -8,7 +8,7 @@ import os
 final class PersistenceController {
     /// The iCloud container, read from Info.plist so the identifier lives in one place.
     static var cloudContainerIdentifier: String {
-        (Bundle.main.object(forInfoDictionaryKey: "GeorgeCloudContainer") as? String) ?? "iCloud.com.example.George"
+        (Bundle.main.object(forInfoDictionaryKey: "GeorgeCloudContainer") as? String) ?? "iCloud.com.dianakuskowski.George"
     }
 
     let container: NSPersistentCloudKitContainer

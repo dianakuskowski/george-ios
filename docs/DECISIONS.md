@@ -49,9 +49,12 @@ Confidence: **Doc** = Apple states it; **Inf** = inferred; **NV** = not verified
 - "Backed up" is inferred, not confirmed by Apple.
 - If the Apple Developer membership lapses, the App Store listing is removed.
 
+## Done since (4 December 2026)
+
+- **Team and IDs**, the owner's usual pattern: team `QZZQ22JF3J`, bundle `com.dianakuskowski.George`, tests `com.dianakuskowski.George.tests`, iCloud container `iCloud.com.dianakuskowski.George` (Info.plist twice, entitlements twice, and the code's fallback in `PersistenceController`).
+- **First compile and test run** on the owner's Mac (Xcode, iOS 27.2 simulator): one fix (`SyncMonitor`'s two pure helpers made `nonisolated`); all 71 tests pass.
+
 ## Open
 
-- Owner's Team ID and bundle ID (placeholders: `com.example.George`, `iCloud.com.example.George`).
-- Code has never been compiled; first build on the owner's Mac.
 - All device tests in the README checklist, including reinstall and new-device restore.
 - Phase 2: not started; build only when the owner says so.
