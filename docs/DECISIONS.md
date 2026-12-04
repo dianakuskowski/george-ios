@@ -7,7 +7,7 @@ Status: **Decided** (owner chose), **Assumed** (made without asking; owner may v
 
 | Topic | Decision |
 | --- | --- |
-| App icon | Use the attached image (feet on a scale). Its scale display reads mirrored; used as-is unless a corrected image arrives. |
+| App icon | Use the attached image (feet on a scale). Its scale display reads mirrored; the owner confirmed on 4 December that it looks fine as-is. Dark and tinted Home Screen versions were added at the owner's request: the feet and scale lifted out of the room (macOS Vision subject lift) on a transparent background, so iOS draws its own dark backdrop; the tinted one is that cutout in grayscale. |
 | Automatic CSV backup location | A "George" folder in iCloud Drive (app's ubiquity container, made visible via `NSUbiquitousContainers`). Readable in Files and on iCloud.com without the app. |
 | Weight entry | One decimal place allowed (decimal pad, e.g. 182.4). The other fields use the plain number pad. |
 | Created-by / last-edited-by in phase 1 | The user's own name, asked once per device at setup and editable in Settings. Stored with the opaque CloudKit user record ID, so phase 2 can tell people apart. |
