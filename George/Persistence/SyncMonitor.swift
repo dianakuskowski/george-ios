@@ -150,8 +150,9 @@ final class SyncMonitor: ObservableObject {
         )
     }
 
-    /// Pure decision, separated out so it can be unit tested.
-    static func evaluate(
+    /// Pure decision, separated out so it can be unit tested. `nonisolated`:
+    /// it reads only its arguments, so callers needn't be on the main actor.
+    nonisolated static func evaluate(
         account: CKAccountStatus,
         isOnline: Bool,
         exportInProgress: Bool,
@@ -192,7 +193,8 @@ final class SyncMonitor: ObservableObject {
         return .notBackedUp(.failing)
     }
 
-    static func problem(from error: Error?) -> Problem? {
+    /// Pure, like `evaluate`, so `nonisolated` too.
+    nonisolated static func problem(from error: Error?) -> Problem? {
         guard let error else { return nil }
         let nsError = error as NSError
         guard nsError.domain == CKErrorDomain, let code = CKError.Code(rawValue: nsError.code) else { return .failing }
