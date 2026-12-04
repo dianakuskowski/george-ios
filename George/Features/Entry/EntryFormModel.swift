@@ -69,12 +69,16 @@ final class EntryFormModel: ObservableObject {
     @Published private(set) var lastSaved: Saved?
 
     let editingID: UUID?
+    /// The note as it was when an edit began. An imported note may be longer than `noteLimit`;
+    /// it is never cut short just because another field was changed.
+    let originalNote: String
     private var acceptedUnusual = false
     private var acceptedSameDay = false
 
     /// New entry.
     init() {
         editingID = nil
+        originalNote = ""
     }
 
     /// Editing an existing entry.
@@ -85,7 +89,11 @@ final class EntryFormModel: ObservableObject {
         timestampEdited = true
         selectedTagIDs = tagIDs
         note = record.note
+        originalNote = record.note
     }
+
+    /// New typing stops at 500 characters, but an existing longer note keeps its full length.
+    var noteCharacterLimit: Int { max(Self.noteLimit, originalNote.count) }
 
     var isEditing: Bool { editingID != nil }
 
@@ -164,7 +172,7 @@ final class EntryFormModel: ObservableObject {
             timestamp: when,
             readings: readings,
             tagIDs: selectedTagIDs,
-            note: String(note.prefix(Self.noteLimit))
+            note: String(note.prefix(noteCharacterLimit))
         )
         do {
             let id = try store.save(draft, now: now)

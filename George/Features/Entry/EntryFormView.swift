@@ -44,7 +44,8 @@ struct EntryFormView: View {
                     .background(fieldBackground)
                     .focused(noteFocus)
                     .onChange(of: model.note) { _, new in
-                        if new.count > EntryFormModel.noteLimit { model.note = String(new.prefix(EntryFormModel.noteLimit)) }
+                        let limit = model.noteCharacterLimit
+                        if new.count > limit { model.note = String(new.prefix(limit)) }
                     }
                     .accessibilityLabel("Note, optional")
             }

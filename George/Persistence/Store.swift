@@ -158,9 +158,19 @@ final class Store: ObservableObject {
     @discardableResult
     func save(_ draft: EntryDraft, now: Date = Date()) throws -> UUID {
         let entry: CDEntry
+        /// Each existing measurement's own tags, kept when an edit leaves the tag choice unchanged.
+        var unchangedTags: [MeasurementKind: Set<CDTag>]?
         if let id = draft.id {
             guard let existing = fetchEntry(id) else { throw StoreError.notFound }
             entry = existing
+            if tagIDs(forEntry: id) == draft.tagIDs {
+                var byKind: [MeasurementKind: Set<CDTag>] = [:]
+                for measurement in existing.measurements ?? [] {
+                    guard let kind = measurement.kind.flatMap(MeasurementKind.init(rawValue:)) else { continue }
+                    byKind[kind, default: []].formUnion(measurement.tags ?? [])
+                }
+                unchangedTags = byKind
+            }
         } else {
             entry = insert(Schema.EntityName.entry)
             entry.id = UUID()
@@ -177,7 +187,10 @@ final class Store: ObservableObject {
             guard let tagID = tag.id else { return false }
             return draft.tagIDs.contains(tagID)
         })
-        apply(draft.readings, tags: { _ in chosen }, to: entry, now: now)
+        // Phase 1 applies the chosen tags to every measurement. But if the tags were not touched in
+        // this edit, each measurement keeps its own (an imported entry may tag readings differently);
+        // a reading added in the edit gets the entry's tags.
+        apply(draft.readings, tags: { kind in unchangedTags?[kind] ?? chosen }, to: entry, now: now)
 
         try commit()
         return entry.id ?? UUID()

@@ -297,6 +297,35 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(store.record(id: saved.id)?.timestamp, yesterdayEvening)
     }
 
+    func testEditingAnImportedEntryKeepsItsLongNoteAndPerReadingTags() throws {
+        let longNote = String(repeating: "visit summary ", count: 43) + "end" // over 600 characters
+        XCTAssertGreaterThan(longNote.count, EntryFormModel.noteLimit)
+        let imported = EntryRecord(
+            timestamp: noon,
+            readings: Readings(bloodPressure: BloodPressure(systolic: 128, diastolic: 76), weight: 182),
+            tags: [.bloodPressure: ["Morning"], .weight: ["Fasting"]],
+            note: longNote
+        )
+        try store.importRecords([imported])
+
+        let model = EntryFormModel(editing: try XCTUnwrap(store.record(id: imported.id)), tagIDs: store.tagIDs(forEntry: imported.id))
+        model.raw[.weight] = "181.6"
+        model.saveTapped(store: store)
+        XCTAssertNotNil(model.lastSaved)
+
+        let edited = try XCTUnwrap(store.record(id: imported.id))
+        XCTAssertEqual(edited.readings.weight, 181.6)
+        XCTAssertEqual(edited.note, longNote, "the note is not cut to 500 characters")
+        XCTAssertEqual(edited.tags[.bloodPressure], ["Morning"], "tags untouched in the edit stay per reading")
+        XCTAssertEqual(edited.tags[.weight], ["Fasting"])
+
+        // Changing the tags still applies the chosen tags to every reading (phase 1 rule).
+        let edit2 = EntryFormModel(editing: edited, tagIDs: store.tagIDs(forEntry: imported.id))
+        edit2.toggleTag(try tagID("Evening"))
+        edit2.saveTapped(store: store)
+        XCTAssertEqual(store.record(id: imported.id)?.tags[.weight], ["Fasting", "Morning", "Evening"])
+    }
+
     func testImportWordingCountsDeletedEntriesSeparately() {
         XCTAssertEqual(ImportScreen.finishedText(live: 95, deleted: 5), "95 entries were added, plus 5 deleted entries kept as deleted.")
         XCTAssertEqual(ImportScreen.finishedText(live: 1, deleted: 0), "1 entry was added.")
