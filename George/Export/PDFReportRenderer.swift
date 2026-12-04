@@ -10,7 +10,8 @@ enum PDFReportRenderer {
     static let margin: CGFloat = 36
 
     /// Share of the table width for: date, time, BP, pulse, weight, glucose, tags, note.
-    private static let columnShares: [CGFloat] = [0.135, 0.085, 0.085, 0.075, 0.08, 0.09, 0.16, 0.29]
+    /// The date column fits the widest US date ("Wed, Nov 25, 2026") on one line.
+    private static let columnShares: [CGFloat] = [0.155, 0.085, 0.085, 0.075, 0.08, 0.09, 0.16, 0.27]
     private static let cellPadding: CGFloat = 4
 
     private static let bodyFont = UIFont.systemFont(ofSize: 10)
@@ -75,6 +76,14 @@ enum PDFReportRenderer {
 
     private static func tableHeaderHeight() -> CGFloat {
         rowHeight(ReportContent.columnTitles, font: headFont)
+    }
+
+    /// Height of one cell's text in a column, without padding. Internal for tests.
+    static func textHeight(_ text: String, column: Int) -> CGFloat {
+        let box = CGSize(width: columnWidths[column] - cellPadding * 2, height: .greatestFiniteMagnitude)
+        return ceil(NSAttributedString(string: text, attributes: attributes(bodyFont)).boundingRect(
+            with: box, options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
+        ).height)
     }
 
     private static func rowHeight(_ cells: [String], font: UIFont) -> CGFloat {

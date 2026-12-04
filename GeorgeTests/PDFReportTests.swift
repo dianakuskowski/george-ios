@@ -115,6 +115,22 @@ final class PDFReportTests: XCTestCase {
         }
     }
 
+    func testEveryDateOfTheYearFitsOnOneLine() throws {
+        let records = (0..<365).map { day in
+            EntryRecord(timestamp: date(2026, 1, 1 + day, 8), readings: Readings(pulse: 64))
+        }
+        let content = try ReportContent.make(
+            patientName: "George Example", dateOfBirth: nil,
+            period: .custom(start: date(2026, 1, 1), end: date(2026, 12, 31)), records: records,
+            generatedAt: date(2027, 1, 2), calendar: calendar, locale: locale
+        )
+        XCTAssertEqual(content.rows.count, 365)
+        let oneLine = PDFReportRenderer.textHeight("Wed", column: 0)
+        for row in content.rows {
+            XCTAssertEqual(PDFReportRenderer.textHeight(row.cells[0], column: 0), oneLine, "\(row.cells[0]) wraps")
+        }
+    }
+
     func testFileIsSmallAndContainsNoImages() throws {
         let (_, data) = try document(try makeContent(entries: 90) { "note \($0)" })
         XCTAssertLessThan(data.count, 300_000, "a text-only month should be well under 300 KB")
